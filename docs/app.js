@@ -1,5 +1,6 @@
 // Cifras no palco: telas e comportamento. Os dados vêm de dados.js.
 import * as B from './dados.js';
+if(navigator.standalone)document.documentElement.classList.add('ios');/* instalado no iPhone */
 const $=i=>document.getElementById(i),app=$('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};

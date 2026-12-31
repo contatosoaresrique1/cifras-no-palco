@@ -273,3 +273,23 @@ footer.tocando .vel{min-width:124px}
 .mexeu .tlbarra,.tlbarra:focus-within{opacity:1;pointer-events:auto}
 @media(max-width:700px){#tl header{flex-wrap:wrap;row-gap:0}.tlm,.tlst{font-size:16px}.tlbarra button{padding:0 11px}}
 @media(prefers-reduced-motion:no-preference){.tlbarra{transition:opacity .2s}#tlx{animation:tlentra .16s ease-out}@keyframes tlentra{from{opacity:.25}}}
+
+/* ---- margens do iPhone: os painéis vão até a borda da tela; só o conteúdo desvia da barra e do recorte ---- */
+:root{--sb:max(0px,env(safe-area-inset-bottom,0px) - 10px);--sr:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-left,0px);
+/* o iOS desfoca alguns pixels abaixo do relógio: a folga deixa o desfoque cair no vazio */
+--st:calc(env(safe-area-inset-top,0px) + min(env(safe-area-inset-top,0px),10px))}
+@media(orientation:portrait){.ios{--st:max(14px,calc(env(safe-area-inset-top,0px) + 10px))}}
+#app{padding-top:var(--st);padding-bottom:0}
+#app::before{content:"";position:fixed;z-index:9;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background-color:var(--bg)}.palco #app::before,.telao #app::before{background-color:#000}
+.rol:not(#rol){padding-bottom:calc(48px + var(--sb))}.entrada.rol{padding-bottom:var(--sb)}
+.menu{padding-bottom:calc(6px + var(--sb))}
+footer{padding-bottom:calc(8px + var(--sb))}
+.limpo #gps{padding-bottom:calc(10px + var(--sb))}
+@media(max-height:520px) and (min-width:560px){
+footer{padding-bottom:calc(6px + var(--sb))}#tons{padding-bottom:calc(12px + var(--sb))}
+.palco #app{padding-right:0}.palco header{padding-right:calc(8px + var(--sr))}
+#gps,footer{width:calc(272px + var(--sr));padding-right:calc(8px + var(--sr))}#gps[hidden]~footer{width:calc(104px + var(--sr))}
+.limpo #rol:has(~#gps[hidden]){padding-right:calc(16px + var(--sr))}
+.painel #app{padding-left:0}.menu{width:calc(92px + var(--sl));padding-left:calc(8px + var(--sl))}}
+@media(min-width:900px) and (min-height:521px){.menu{padding-bottom:calc(20px + var(--sb))}}
+@media(min-width:1000px) and (min-height:521px){footer,#gps[hidden]~footer,.comtom #gps~footer{padding-bottom:8px;margin-bottom:calc(16px + var(--sb))}.limpo #gps{padding-bottom:18px}}
