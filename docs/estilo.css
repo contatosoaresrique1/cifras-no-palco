@@ -244,7 +244,7 @@ footer>button{flex:0 0 auto;flex-direction:row;gap:10px;min-width:124px;padding:
 @media(prefers-reduced-motion:no-preference){button{transition:transform .16s var(--sai),background-color .16s,color .16s}
 #rol.solta{transition:transform .16s ease-out}
 #rol.dir{animation:d .2s var(--sai)}#rol.esq{animation:e .2s var(--sai)}@keyframes d{from{transform:translateX(40%);opacity:.2}}@keyframes e{from{transform:translateX(-40%);opacity:.2}}
-.bl.luz{animation:luz 2.2s ease-out forwards}@keyframes luz{0%,45%{background:#4a3800;box-shadow:0 0 0 3px #ffc857}100%{background:transparent;box-shadow:0 0 0 3px transparent}}
+.bl.luz{animation:luz 2.8s ease-out forwards}@keyframes luz{0%,55%{background:#4a3800;box-shadow:0 0 0 3px #ffc857}100%{background:transparent;box-shadow:0 0 0 3px transparent}}
 .comtom #tons{animation:sobe .22s var(--sai)}@keyframes sobe{from{transform:translateY(24px);opacity:0}}
 .vitrine .arte g{animation:risca .7s calc(var(--i)*45ms) var(--sai) backwards}@keyframes risca{from{transform:translateX(-60px);opacity:0}}}
 

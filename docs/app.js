@@ -195,6 +195,7 @@ const novoMusico=(nome,tipo)=>({id:novoId('m'),nome,tipo,codigo:B.codigoNovo(),e
 /* ---- rolagem automática e tela acesa ---- */
 let ult=0,pos=0;
 function passo(t){if(!tocando)return;const r=$('rol');if(!r)return para();
+  if(viagem){ult=0;pos=r.scrollTop;return requestAnimationFrame(passo)}
   if(ult){if(Math.abs(r.scrollTop-pos)>3)pos=r.scrollTop;pos+=vel*5*Math.min(t-ult,100)/1000;r.scrollTop=pos;if(r.scrollTop+r.clientHeight>=r.scrollHeight-1)return para()}
   ult=t;requestAnimationFrame(passo)}
 function toca(){tocando=true;ult=0;pos=$('rol').scrollTop;botoes();requestAnimationFrame(passo)}
@@ -215,16 +216,24 @@ const FOLGA=14;
 const marcos=()=>{const r=$('rol'),y=r.getBoundingClientRect().top-r.scrollTop;return [...r.querySelectorAll('[data-l]')].map(e=>({l:+e.dataset.l,y:e.getBoundingClientRect().top-y}))};
 function linhaTopo(){const r=$('rol'),t=r.scrollTop+FOLGA,m=marcos();if(!m.length||t<=m[0].y)return 0;let i=m.length-1;while(i&&m[i].y>t)i--;const a=m[i],b=m[i+1]||{l:a.l+1,y:r.scrollHeight};return a.l+Math.min(1,(t-a.y)/Math.max(1,b.y-a.y))*(b.l-a.l)}
 function yLinha(l){const m=marcos();if(!m.length||l<=m[0].l)return 0;let i=m.length-1;while(i&&m[i].l>l)i--;const a=m[i],b=m[i+1]||{l:a.l+1,y:a.y+30};return Math.max(0,a.y+Math.min(1,(l-a.l)/(b.l-a.l))*(b.y-a.y)-FOLGA)}
-const vaiLinha=l=>{$('rol').scrollTop=yLinha(l)};
+const vaiLinha=l=>{viagem=null;$('rol').scrollTop=yLinha(l)};
 let alvo=null;
-function suave(y){const r=$('rol'),ja=alvo!=null;if(matchMedia('(prefers-reduced-motion:reduce)').matches||Math.abs(r.scrollTop-y)>r.clientHeight*1.5){alvo=null;r.scrollTop=y;return}
+function suave(y){viagem=null;const r=$('rol'),ja=alvo!=null;if(matchMedia('(prefers-reduced-motion:reduce)').matches||Math.abs(r.scrollTop-y)>r.clientHeight*1.5){alvo=null;r.scrollTop=y;return}
   alvo=y;if(ja)return;let p=r.scrollTop;const f=()=>{const q=$('rol');if(alvo==null||q!=r)return alvo=null;p+=(alvo-p)*.18;if(Math.abs(alvo-p)<.6){r.scrollTop=alvo;return alvo=null}r.scrollTop=p;requestAnimationFrame(f)};requestAnimationFrame(f)}
 
 /* ---- GPS: leva a cifra ao bloco e acende por um instante ---- */
-let blocoAtual=-1,luz=0;
+let blocoAtual=-1,luz=0,viagem=null,pouso=null;
+/* parado onde o GPS deixou: vale a linha exata do bloco, sem arredondar */
+const pousado=()=>pouso&&pouso.r==$('rol')&&Math.abs(pouso.r.scrollTop-pouso.y)<2;
+/* rola de onde a tela está até o bloco, para todos verem para que lado foi. de .4 a .8 s, conforme a distância */
+function deslizaAte(r,e){const falta=()=>e.getBoundingClientRect().top-r.getBoundingClientRect().top-FOLGA,de=r.scrollTop,fim=()=>Math.max(0,Math.min(r.scrollHeight-r.clientHeight,r.scrollTop+falta()));
+  viagem=null;const d=Math.abs(fim()-de);if(d<4||document.hidden||matchMedia('(prefers-reduced-motion:reduce)').matches){r.scrollTop=fim();return}
+  const v=viagem={l:+(e.querySelector('[data-l]')?.dataset.l||0)},dur=Math.min(800,380+d/r.clientHeight*170);let t0=0;
+  const f=t=>{if(viagem!=v)return;if($('rol')!=r||!e.isConnected)return viagem=null;t0=t0||t;const k=Math.min(1,(t-t0)/dur),s=k<.5?4*k*k*k:1-Math.pow(2-2*k,3)/2,y=fim();
+    r.scrollTop=k<1?de+(y-de)*s:y;if(k<1)requestAnimationFrame(f);else{viagem=null;pouso={r,y:r.scrollTop,l:v.l};envia()}};requestAnimationFrame(f)}
 function irBloco(k){const r=$('rol'),e=r?.querySelector(`[data-b="${k}"]`);if(!e)return false;alvo=null;if(tocando)pos=0;
-  r.scrollTop+=e.getBoundingClientRect().top-r.getBoundingClientRect().top-FOLGA;
-  r.querySelectorAll('.luz').forEach(x=>x.classList.remove('luz'));void e.offsetWidth;e.classList.add('luz');clearTimeout(luz);luz=setTimeout(()=>e.classList.remove('luz'),2200);blocoAtual=k;marcaBloco();return true}
+  deslizaAte(r,e);
+  r.querySelectorAll('.luz').forEach(x=>x.classList.remove('luz'));void e.offsetWidth;e.classList.add('luz');clearTimeout(luz);luz=setTimeout(()=>e.classList.remove('luz'),2800);blocoAtual=k;marcaBloco();return true}
 function marcaBloco(){document.querySelectorAll('#gps .blocos button').forEach(b=>b.setAttribute('aria-current',b.dataset.i==blocoAtual))}
 function tGps(){const g=$('gps');if(!g)return;g.hidden=!lider();if(g.hidden)return;g.className=S.gps?'':'fechado';const b=blocos(cifra(S.id).texto);blocoAtual=-1;
   g.innerHTML=`<div class="acoes"><button data-a="gps" aria-expanded="${S.gps}">GPS ${S.gps?I.baixo:I.cima}</button><span class="dim" id="gmsg">${S.cond?'As telas da banda seguem você':S.cu?'Só na sua tela':''}</span>${S.cu?`<button data-a="conduz" aria-pressed="${S.cond}" class="${S.cond?'vivo':''}">${S.cond?'Conduzindo':'Conduzir banda'}</button>`:''}</div>${S.gps?`<div class="blocos">${b.map((n,i)=>`<button data-a="bloco" data-i="${i}">${esc(n)}</button>`).join('')||'<span class="dim">Esta cifra não tem divisões entre colchetes.</span>'}</div>`:''}`}
@@ -236,7 +245,7 @@ const aoVivo=()=>vivo&&!vivo.fim&&vivo.cu==S.cu;
 function barra(){const b=$('bseg');if(!b)return;const on=aoVivo()&&!S.cond,era=b.hidden;b.hidden=!on;
   if(on){const [k,t,d]=!B.ligado?['fora','Offline','Sem internet: rolando por conta própria']:!segue?['solto','Seguir','Você não está seguindo o líder. Toque para seguir']:livre?['volta','Voltar','Você saiu do ponto do líder. Toque para voltar']:['junto','Ao vivo','Sua tela segue o líder. Toque para parar de seguir'];b.className=k;b.innerHTML=`<i></i>${t}`;b.title=d;b.setAttribute('aria-label',t+'. '+d)}
   if($('bed'))$('bed').hidden=S.cond||on;if(era==on)centraAba()}
-function estado(x){return{cu:S.cu,c:S.id,l:$('rol')?Math.round(linhaTopo()*100)/100:0,...gAtual,de:ABA,ini:S.ini,n:++seq,t:B.agora(),m:host()?'host':eu()?.id||'',...x}}
+function estado(x){return{cu:S.cu,c:S.id,l:viagem?viagem.l:pousado()?pouso.l:$('rol')?Math.round(linhaTopo()*100)/100:0,...gAtual,de:ABA,ini:S.ini,n:++seq,t:B.agora(),m:host()?'host':eu()?.id||'',...x}}
 let relogio=null;
 function envia(x){if(x&&'g'in x)gAtual={b:x.b,g:x.g};if(!S.cond||S.v!='ler')return;
   const ja=()=>{clearTimeout(relogio);relogio=null;if(!S.cond&&!x?.fim)return;B.fala(estado(x)).catch(e=>{if(e?.code=='PERMISSION_DENIED'&&S.cond){S.cond=false;tGps();barra();const g=$('gmsg');if(g)g.textContent='Sua conta não pode conduzir esta lista'}})};
@@ -257,8 +266,9 @@ function aplica(e,volta,antes){
   const nova=S.v!='ler'||S.id!=e.c;if(nova){const lp=S.limpo;abre(e.c,e.cu);if(lp){S.limpo=true;classe()}}
   if(tocando)para();
   if(!volta&&e.g&&(antes?e.g!=antes.g:B.agora()-e.t<4000&&e.t-e.g<1500)&&irBloco(+e.b))return;
+  if(viagem?Math.abs(viagem.l-e.l)<1:pousado()&&pouso.l==e.l&&!nova)return;/* já está indo para lá */
   if(volta||nova)vaiLinha(+e.l||0);else suave(yLinha(+e.l||0))}
-function solto(){if(aoVivo()&&!S.cond&&segue&&!livre){livre=true;alvo=null;barra()}}
+function solto(){viagem=null;if(aoVivo()&&!S.cond&&segue&&!livre){livre=true;alvo=null;barra()}}
 /* voltou a internet: quem conduz retoma */
 function ligou(on){if(!on)B.caiu();if(S.v=='telao')tlPinta();if(on&&S.cond&&S.v=='ler')envia({});if(S.v=='ler')barra();if(S.cond){const g=$('gmsg');if(g)g.textContent=on?'As telas da banda seguem você':'Sem internet: a banda não está seguindo'}}
 
@@ -314,7 +324,7 @@ for(const t of['mousemove','touchstart','click'])addEventListener(t,()=>{if(S.v=
 addEventListener('keydown',e=>{if(S.v!='telao'||(/^( |Enter)$/.test(e.key)&&e.target.closest?.('button')))return;const s={PageDown:1,ArrowRight:1,ArrowDown:1,' ':1,Enter:1,PageUp:-1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(s){e.preventDefault();tlAnda(s)}});
 addEventListener('resize',()=>{if(S.v=='telao'){clearTimeout(tlEspera);tlEspera=setTimeout(tlCabe,80)}});
 
-function abre(id,cu){para();gAtual={b:-1,g:0};alvo=null;Object.assign(S,{v:'ler',id,cu,top:0,limpo:false});tela();acesa();envia({})}
+function abre(id,cu){para();viagem=null;gAtual={b:-1,g:0};alvo=null;Object.assign(S,{v:'ler',id,cu,top:0,limpo:false});tela();acesa();envia({})}
 
 /* ---- edição do texto ---- */
 function poeTexto(a,b,novo,s0,s1){const x=$('texto'),r=x.scrollTop;S.d.texto=x.value.slice(0,a)+novo+x.value.slice(b);x.value=S.d.texto;x.focus();x.setSelectionRange(s0,s1);x.scrollTop=r;previa()}
