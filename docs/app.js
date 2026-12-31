@@ -160,13 +160,14 @@ function tCulto(){const d=S.d,ex=!!culto(d.id),r=$('rol2')?.scrollTop||0,todos=[
   <form class="acoes" id="fnovo"><input id="novoMus" aria-label="Nome do músico" placeholder="Nome de um novo músico" autocomplete="off" style="flex:1 1 240px;width:auto"><select id="novoTipo" aria-label="Tag do novo músico" style="width:auto"><option value="instrumental">Instrumental</option><option value="cantor">Cantor</option></select><button>Adicionar</button></form></div></div></div>`;$('rol2').scrollTop=r}
 
 function tLer(){const c=cifra(S.id),cu=culto(S.cu),ab=cu?cu.itens.map(i=>cifra(i.c)).filter(Boolean):[];
-  app.innerHTML=`<header class="${ab.length>1?'':'so1'}"><button data-a="fechar" aria-label="Voltar">${I.volta}</button>${ab.length>1?`<nav class="abas" aria-label="Cifras do culto">${ab.map(a=>`<button data-a="troca" data-i="${esc(a.id)}" aria-current="${a.id==S.id}">${esc(a.titulo)}</button>`).join('')}</nav>`:`<div class="tt"><b>${esc(c.titulo)}</b></div>`}${host()?`<button data-a="edCifra" id="bed" data-i="${esc(c.id)}" aria-label="Editar esta cifra">${I.lapis}<span>Editar</span></button>`:''}</header>${M}
-  <button data-a="segue" id="bseg" hidden></button><div class="rol cif" id="rol" tabindex="-1"></div><section id="tons" aria-label="Tom" hidden></section><section id="gps" aria-label="GPS" hidden></section>
+  app.innerHTML=`<header class="${ab.length>1?'':'so1'}"><button data-a="fechar" aria-label="Voltar">${I.volta}</button>${ab.length>1?`<nav class="abas" aria-label="Cifras do culto">${ab.map(a=>`<button data-a="troca" data-i="${esc(a.id)}" aria-current="${a.id==S.id}">${esc(a.titulo)}</button>`).join('')}</nav>`:`<div class="tt"><b>${esc(c.titulo)}</b></div>`}${host()?`<button data-a="edCifra" id="bed" data-i="${esc(c.id)}" aria-label="Editar esta cifra">${I.lapis}<span>Editar</span></button>`:''}<button data-a="segue" id="bseg" hidden></button></header>${M}
+  <div class="rol cif" id="rol" tabindex="-1"></div><section id="tons" aria-label="Tom" hidden></section><section id="gps" aria-label="GPS" hidden></section>
   <footer><button data-a="tons" id="btom"></button><button data-a="acordes" id="bac">${I.acordes}<span>Acordes</span></button>
   <div class="g let"><button data-a="letM" aria-label="Diminuir letra">A−</button><button data-a="letP" aria-label="Aumentar letra">A+</button></div>
   <div class="g vel"><button data-a="velM" aria-label="Rolar mais devagar">−</button><output id="ovel"></output><button data-a="velP" aria-label="Rolar mais rápido">+</button></div>
   <button data-a="play" id="play" aria-label="Rolagem automática"></button></footer>`;
-  tGps();corpo();$('rol').scrollTop=S.top;botoes();barra();const at=app.querySelector('.abas [aria-current=true]');if(at)at.parentNode.scrollLeft=at.offsetLeft-Math.max(0,(at.parentNode.clientWidth-at.offsetWidth)/2)}
+  tGps();corpo();$('rol').scrollTop=S.top;botoes();barra();centraAba()}
+function centraAba(){const at=app.querySelector('.abas [aria-current=true]');if(at)at.parentNode.scrollLeft=at.offsetLeft-Math.max(0,(at.parentNode.clientWidth-at.offsetWidth)/2)}
 let lCif=0;
 function ajusta(){const r=$('rol');if(!r||r.clientWidth==lCif)return;const l=linhaTopo();corpo();vaiLinha(l)}
 function corpo(){const c=cifra(S.id),r=$('rol'),f=r.scrollHeight?r.scrollTop/r.scrollHeight:0;r.style.fontSize=tam+'px';lCif=r.clientWidth;
@@ -231,7 +232,9 @@ function tGps(){const g=$('gps');if(!g)return;g.hidden=!lider();if(g.hidden)retu
 const ABA=Math.random().toString(36).slice(2,10);
 let segue=ls.get('cifra-segue',true),livre=false,vivo=null,seq=0,gAtual={b:-1,g:0};
 const aoVivo=()=>vivo&&!vivo.fim&&vivo.cu==S.cu;
-function barra(){const b=$('bseg');if(!b)return;const on=aoVivo()&&!S.cond;b.hidden=!on;if(on){b.textContent=!B.ligado?'Sem internet: rolando por conta própria':!segue?'Seguir líder':livre?'Voltar ao líder':'Seguindo o líder';b.className=segue&&!livre?'vivo':''}if($('bed'))$('bed').hidden=S.cond||on}
+function barra(){const b=$('bseg');if(!b)return;const on=aoVivo()&&!S.cond,era=b.hidden;b.hidden=!on;
+  if(on){const [k,t,d]=!B.ligado?['fora','Offline','Sem internet: rolando por conta própria']:!segue?['solto','Seguir','Você não está seguindo o líder. Toque para seguir']:livre?['volta','Voltar','Você saiu do ponto do líder. Toque para voltar']:['junto','Ao vivo','Sua tela segue o líder. Toque para parar de seguir'];b.className=k;b.innerHTML=`<i></i>${t}`;b.title=d;b.setAttribute('aria-label',t+'. '+d)}
+  if($('bed'))$('bed').hidden=S.cond||on;if(era==on)centraAba()}
 function estado(x){return{cu:S.cu,c:S.id,l:$('rol')?Math.round(linhaTopo()*100)/100:0,...gAtual,de:ABA,ini:S.ini,n:++seq,t:B.agora(),m:host()?'host':eu()?.id||'',...x}}
 let relogio=null;
 function envia(x){if(x&&'g'in x)gAtual={b:x.b,g:x.g};if(!S.cond||S.v!='ler')return;
