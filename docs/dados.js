@@ -64,7 +64,9 @@ export function inicia(cb,vivo,lig){avisa=cb;aoVivo=vivo;aoLigar=lig;if(!configu
 /* ---- conta ---- */
 const erros={'auth/invalid-credential':'E-mail ou senha não conferem.','auth/wrong-password':'E-mail ou senha não conferem.','auth/user-not-found':'E-mail ou senha não conferem.','auth/email-already-in-use':'Esse e-mail já tem conta. Toque em Entrar.','auth/weak-password':'Use uma senha com pelo menos 6 caracteres.','auth/invalid-email':'Confira o e-mail.','auth/missing-password':'Escreva a senha.','auth/network-request-failed':'Sem internet. Tente de novo quando a conexão voltar.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos.','auth/popup-blocked':'O navegador bloqueou a janela do Google. Libere pop-ups ou entre com e-mail e senha.','auth/popup-closed-by-user':'A janela do Google foi fechada antes de terminar.','auth/cancelled-popup-request':'','auth/unauthorized-domain':'Este endereço ainda não foi autorizado no Firebase.','auth/operation-not-allowed':'Este tipo de login ainda não foi ativado no Firebase.'};
 const trata=p=>p.catch(e=>{throw new Error(erros[e?.code]??'Não foi possível entrar. Tente de novo.')});
-export const google=()=>trata(F.signInWithPopup(auth,new F.GoogleAuthProvider()));
+// sempre pergunta qual conta usar, em vez de repetir a última
+const provedor=configurado?new F.GoogleAuthProvider().setCustomParameters({prompt:'select_account'}):null;
+export const google=()=>trata(F.signInWithPopup(auth,provedor));
 export const entra=(e,s)=>trata(F.signInWithEmailAndPassword(auth,e,s));
 export const cria=(e,s)=>trata(F.createUserWithEmailAndPassword(auth,e,s));
 export const lembra=e=>trata(F.sendPasswordResetEmail(auth,e));
