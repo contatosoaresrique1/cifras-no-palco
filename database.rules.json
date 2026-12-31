@@ -1,0 +1,67 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "dono": {
+      ".read": "auth != null",
+      ".write": "auth != null && !data.exists() && newData.val() === auth.uid"
+    },
+    "membros": {
+      ".read": "root.child('dono').val() === auth.uid",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (root.child('dono').val() === auth.uid || (auth.uid === $uid && newData.exists() && root.child('convites/' + newData.child('codigo').val() + '/musico').val() === newData.child('musico').val() && newData.parent().parent().child('convites/' + newData.child('codigo').val() + '/usado').val() === auth.uid))",
+        ".validate": "newData.child('musico').isString() && newData.child('codigo').isString() && newData.child('codigo').val().matches(/^[A-Z0-9]{6,12}$/)"
+      }
+    },
+    "convites": {
+      ".read": "root.child('dono').val() === auth.uid",
+      "$codigo": {
+        ".read": "auth != null",
+        ".write": "root.child('dono').val() === auth.uid",
+        ".validate": "newData.child('musico').isString()",
+        "usado": {
+          ".write": "auth != null && data.parent().exists() && (!data.exists() || data.val() === auth.uid) && newData.val() === auth.uid && newData.parent().parent().parent().child('membros/' + auth.uid + '/codigo').val() === $codigo"
+        }
+      }
+    },
+    "musicos": {
+      ".read": "root.child('dono').val() === auth.uid",
+      ".write": "root.child('dono').val() === auth.uid",
+      "$musico": {
+        ".read": "root.child('membros/' + auth.uid + '/musico').val() === $musico",
+        ".validate": "newData.child('nome').isString() && (newData.child('tipo').val() === 'cantor' || newData.child('tipo').val() === 'instrumental')"
+      }
+    },
+    "cifras": {
+      ".read": "root.child('dono').val() === auth.uid",
+      ".write": "root.child('dono').val() === auth.uid",
+      "$cifra": {
+        ".read": "root.child('membros/' + auth.uid).exists()",
+        ".validate": "newData.child('titulo').isString() && newData.child('texto').isString()"
+      }
+    },
+    "cultos": {
+      ".read": "root.child('dono').val() === auth.uid",
+      ".write": "root.child('dono').val() === auth.uid",
+      "$culto": {
+        ".read": "data.child('musicos/' + root.child('membros/' + auth.uid + '/musico').val()).exists()",
+        ".validate": "newData.child('nome').isString() && newData.child('data').isString()"
+      }
+    },
+    "escala": {
+      ".write": "root.child('dono').val() === auth.uid",
+      "$musico": {
+        ".read": "root.child('membros/' + auth.uid + '/musico').val() === $musico"
+      }
+    },
+    "vivo": {
+      ".read": "root.child('dono').val() === auth.uid",
+      "$culto": {
+        ".read": "root.child('cultos/' + $culto + '/musicos/' + root.child('membros/' + auth.uid + '/musico').val()).exists()",
+        ".write": "root.child('dono').val() === auth.uid || root.child('cultos/' + $culto + '/lideres/' + root.child('membros/' + auth.uid + '/musico').val()).exists()",
+        ".validate": "newData.child('c').isString() && newData.child('de').isString() && newData.child('l').isNumber() && ((newData.child('m').val() === 'host' && root.child('dono').val() === auth.uid) || newData.child('m').val() === root.child('membros/' + auth.uid + '/musico').val())"
+      }
+    }
+  }
+}

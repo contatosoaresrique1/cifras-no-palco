@@ -1,0 +1,56 @@
+// Teste ponta a ponta contra o simulador do Firebase. Antes: firebase emulators:start --only auth,database --project demo-cifras
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
+const raiz=path.join(__dirname,'../docs'),fotos=process.env.FOTOS,tipos={html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml',png:'image/png',woff2:'font/woff2',webmanifest:'application/manifest+json'};
+const srv=http.createServer((q,r)=>{let f=decodeURIComponent(q.url.split('?')[0]).replace('/cifras/','/');if(f=='/')f='/index.html';try{const b=fs.readFileSync(path.join(raiz,f));r.writeHead(200,{'content-type':tipos[f.split('.').pop()]||'text/plain'});r.end(b)}catch{r.writeHead(404);r.end()}});
+let ruim=0;const ok=(c,n)=>{console.log((c?'ok   ':'FALHA ')+n);if(!c)ruim++};
+const U='http://localhost:5055/cifras/',esp=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{await new Promise(r=>srv.listen(5055,r));
+ await fetch('http://localhost:9000/.json?ns=demo-cifras-default-rtdb',{method:'DELETE',headers:{Authorization:'Bearer owner'}});await fetch('http://localhost:9099/emulator/v1/projects/demo-cifras/accounts',{method:'DELETE',headers:{Authorization:'Bearer owner'}});
+ const b=await chromium.launch({args:['--no-proxy-server']});
+ const ab=async(w=390,h=844,hash='')=>{const c=await b.newContext({viewport:{width:w,height:h},hasTouch:w<900,isMobile:w<900,locale:'pt-BR'}),p=await c.newPage();p.setDefaultTimeout(7000);p.erros=[];p.on('pageerror',e=>p.erros.push(e.message));await p.goto(U+hash);await p.waitForSelector('#email,.liso');return p};
+ const foto=(p,n)=>fotos&&p.screenshot({path:fotos+'/w-'+n+'.png'});
+ const criar=async(p,e)=>{await p.click('[data-a=modo]');await p.fill('#email',e);await p.fill('#senha','senha123');await p.click('#flogin button')};
+ const dono=await ab(1440,900);await foto(dono,'entrar-pc');await dono.fill('#email','dono@teste.br');await dono.fill('#senha','errada1');await dono.click('#flogin button');await dono.waitForFunction(()=>document.getElementById('msg')?.textContent);ok(/não conferem/.test(await dono.textContent('#msg')),'senha errada explica o erro');
+ await criar(dono,'dono@teste.br');await dono.click('[data-a=assume]');await dono.waitForSelector('[data-a=novoCulto]');ok(true,'dono cria conta e assume o app');
+ await dono.click('[data-a=conta]');await dono.setInputFiles('#arq',path.join(__dirname,'../cifras-dados.json'));await dono.waitForSelector('[data-a=tocar]');
+ const adm=async p=>(await fetch('http://localhost:9000/'+p+'.json?ns=demo-cifras-default-rtdb',{headers:{Authorization:'Bearer owner'}})).json();
+ const orig=JSON.parse(fs.readFileSync(path.join(__dirname,'../cifras-dados.json'))),cb=await adm('cifras');ok(orig.cifras.every(c=>cb[c.id].texto===c.texto&&cb[c.id].titulo===c.titulo)&&Object.keys(cb).length==orig.cifras.length,'cifras importadas idênticas às do app atual');
+ await dono.click('[data-a=aba][data-i=musicos]');for(const[n,t]of[['Ana Teste','cantor'],['Beto Teste','instrumental']]){await dono.fill('#mnome',n);await dono.selectOption('#mtipo',t);await dono.click('#fmus button');await dono.waitForSelector(`.li b:text-is("${n}")`)}
+ const cod=async n=>(await dono.locator('.li',{hasText:n}).locator('.cod').textContent()).trim();const cA=await cod('Ana'),cB=await cod('Beto');await foto(dono,'musicos-pc');
+ await dono.click('[data-a=aba][data-i=cultos]');await dono.click('[data-a=edCulto]');const hoje=await dono.evaluate(()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())});await dono.fill('#data',hoje);
+ await dono.locator('.pes .li',{hasText:'Ana'}).locator('[data-a=marcaMus]').click();await dono.locator('.pes .li',{hasText:'Beto'}).locator('[data-a=marcaMus]').click();await dono.locator('.pes .li',{hasText:'Beto'}).locator('[data-a=marcaLid]').click();await dono.click('[data-a=salvar]');await dono.waitForSelector('[data-a=novoCulto]');
+ // segunda lista, sem ninguém
+ await dono.click('[data-a=novoCulto]');await dono.fill('#nome','Lista secreta');await dono.selectOption('#maisCifra','medley1');await dono.click('[data-a=salvar]');await dono.waitForSelector('b:text-is("Lista secreta")');
+ const [ana,beto,intruso]=await Promise.all([ab(844,390,'#m-'+cA),ab(390,844,'#m-'+cB),ab()]);await foto(beto,'convite');
+ await criar(ana,'ana@teste.br');await criar(beto,'beto@teste.br');await criar(intruso,'x@teste.br');
+ await ana.waitForSelector('.play');await beto.waitForSelector('.play');ok(await ana.locator('.play').count()==1&&!/secreta/.test(await ana.textContent('#app')),'músicos entram pelo link e veem só a lista deles');await foto(beto,'musico');
+ await intruso.waitForSelector('#cod');await foto(intruso,'semconvite');await intruso.fill('#cod',cA);await intruso.click('#fcod button');await intruso.waitForFunction(()=>document.getElementById('msg').textContent);ok(/já foi usado/.test(await intruso.textContent('#msg')),'convite usado não serve para outra pessoa');
+ // regras: chamadas diretas ao banco
+ const tok=async e=>(await(await fetch('http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:e,password:'senha123',returnSecureToken:true})})).json());
+ const [tx,ta,tb]=await Promise.all(['x@teste.br','ana@teste.br','beto@teste.br'].map(tok));const lista=Object.keys(await adm('cultos')),sec=lista.find(i=>i!='culto1');
+ const pede=async(t,m,p,body)=>(await fetch('http://localhost:9000/'+p+'.json?ns=demo-cifras-default-rtdb'+(t?'&auth='+t.idToken:''),{method:m,body:body===undefined?undefined:JSON.stringify(body)})).status;
+ const mA=(await adm('membros/'+ta.localId)).musico,mB=(await adm('membros/'+tb.localId)).musico,ev=m=>({cu:'culto1',c:'medley2',l:0,b:1,g:1,de:'zz',ini:1,n:1,t:1,m});
+ const nega=[[null,'GET','cifras/medley1'],[null,'GET',''],[tx,'GET','cifras/medley1'],[tx,'GET','cultos/culto1'],[tx,'GET','convites'],[tx,'PUT','dono',tx.localId],[tx,'PUT','membros/'+tx.localId,{musico:mA,codigo:cA}],[tx,'PUT','membros/'+tx.localId,{musico:mA,codigo:'AAAAAAAA'}],[tx,'PATCH','',{['membros/'+tx.localId]:{musico:mA,codigo:cA},['convites/'+cA+'/usado']:tx.localId}],[tx,'PUT','convites/ZZZZZZZZ',{musico:mA}],[ta,'GET','cultos/'+sec],[ta,'GET','cultos'],[ta,'GET','cifras'],[ta,'GET','musicos'],[ta,'GET','musicos/'+mB],[ta,'PUT','cifras/medley1/texto','x'],[ta,'PUT','cultos/culto1/lideres/'+mA,true],[ta,'PUT','vivo/culto1',ev(mA)],[ta,'PUT','membros/'+ta.localId,{musico:mB,codigo:cA}],[tb,'PUT','vivo/culto1',ev('host')],[tb,'PUT','vivo/'+sec,ev(mB)],[tb,'DELETE','cultos/culto1']];
+ const fur=[];for(const x of nega){const s=await pede(...x);if(s!=401&&s!=403)fur.push(x.slice(1,3)+' '+s)}ok(!fur.length,`${nega.length} tentativas de burlar o acesso recusadas `+fur);ok(await pede(ta,'GET','cultos/culto1')==200,'acesso legítimo continua');
+ // conduzir
+ await beto.click('.play');await beto.waitForSelector('#gps:not([hidden])');await beto.click('[data-a=conduz]');await ana.waitForSelector('#rol');await ana.waitForSelector('#bseg:not([hidden])');ok(!await ana.isVisible('#gps')&&!await ana.locator('#rol .c').count(),'cantora abre sozinha, só letra');
+ await esp(300);const t0=Date.now();await beto.click('[data-a=bloco][data-i="2"]');await ana.waitForSelector('.luz h3:has-text("Refrão")');ok(true,'GPS do líder chega na cantora ('+(Date.now()-t0)+' ms no simulador)');await foto(beto,'conduzindo');
+ await beto.click('[data-a=troca][data-i=medley5]');await ana.waitForSelector('[aria-current=true]:has-text("Quero conhecer")');ok(true,'troca de música acompanha');
+ await esp(300);const r0=await ana.evaluate(()=>document.getElementById('rol').scrollTop);await beto.evaluate(()=>{document.getElementById('rol').scrollTop=250});await esp(900);ok(await ana.evaluate(()=>document.getElementById('rol').scrollTop)>r0+80,'rolagem do líder acompanha');
+ // dono altera com a banda no palco
+ await dono.click('[data-a=aba][data-i=cifras]');await dono.click('[data-a=edCifra][data-i=medley5]');await dono.locator('#texto').press('Control+End');await dono.keyboard.type('\n[Final novo]\nAmém');const y0=await ana.evaluate(()=>document.getElementById('rol').scrollTop);await dono.click('[data-a=salvar]');await ana.waitForSelector('h3:has-text("Final novo")',{state:'attached'});ok(Math.abs(await ana.evaluate(()=>document.getElementById('rol').scrollTop)-y0)<40,'alteração do dono chega na hora sem perder o lugar');
+ // líder cai
+
+ await beto.context().close();await ana.waitForFunction(()=>document.getElementById('bseg').hidden,null,{timeout:9000});ok(true,'se o líder cai, a cantora volta a rolar sozinha');
+ // sem internet
+ await ana.waitForFunction(()=>navigator.serviceWorker.ready.then(()=>true));await ana.reload();await ana.waitForSelector('.play');await ana.context().setOffline(true);await new Promise(r=>{srv.closeAllConnections();srv.close(r)});await ana.reload();await ana.waitForSelector('.play');await ana.click('.play');ok(/adorarei/.test(await ana.textContent('#rol')),'sem internet: app abre e mostra as cifras');ok(await ana.evaluate(()=>document.fonts.check("700 20px 'Roboto Mono'")),'fonte disponível sem internet');await new Promise(r=>srv.listen(5055,r));await ana.context().setOffline(false);
+ await dono.context().setOffline(true);await dono.waitForTimeout(200);await dono.context().setOffline(false);
+ // tirar da lista e remover músico
+ await dono.waitForSelector('[data-a=aba]');await dono.click('[data-a=aba][data-i=musicos]');const card=dono.locator('.li',{hasText:'Ana'});ok(/Já entrou/.test(await card.textContent()),'painel mostra quem já entrou');await foto(dono,'musicos2');
+ await card.locator('[data-a=como]').click();ok(/Vendo como Ana/.test(await dono.textContent('header')),'Ver como');await dono.click('[data-a=sairComo]');
+ await card.locator('[data-a=novoConvite]').click();await card.locator('[data-a=novoConvite]').click();await ana.waitForSelector('#cod',{timeout:9000});ok(true,'novo convite desconecta a conta antiga');const c2=await cod('Ana');await intruso.fill('#cod',c2);await intruso.click('#fcod button');await intruso.waitForSelector('.play');ok(true,'novo convite funciona em outra conta');
+ await card.locator('[data-a=tiraMus]').click();await card.locator('[data-a=tiraMus]').click();await intruso.waitForSelector('#cod');const D=await adm('');ok(!JSON.stringify(D.cultos).includes(mA)&&!D.escala[mA]&&!D.convites[c2],'remover músico tira acesso, convite e escala');
+ await dono.click('[data-a=conta]');await foto(dono,'conta');const [dl]=await Promise.all([dono.waitForEvent('download'),dono.click('[data-a=exporta]')]);const j=JSON.parse(fs.readFileSync(await dl.path()));ok(j.cifras.length==5&&j.cultos.length==2,'baixar cópia dos dados');
+ await dono.click('[data-a=sairConta]');await dono.waitForSelector('#email');ok(await dono.evaluate(()=>!Object.keys(localStorage).some(k=>k.startsWith('cache-'))),'sair apaga a cópia do aparelho');
+ const er=[dono,ana,intruso].flatMap(p=>p.erros);ok(!er.length,'sem erros '+er);
+ await b.close();srv.close();process.exit(ruim?1:0)})().catch(e=>{console.log('FALHA',e.message.slice(0,900),e.stack.match(/teste\.cjs:\d+/)?.[0]);process.exit(1)});

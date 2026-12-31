@@ -1,0 +1,331 @@
+// Cifras no palco: telas e comportamento. Os dados vêm de dados.js.
+import * as B from './dados.js';
+const $=i=>document.getElementById(i),app=$('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const ic=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const I={volta:ic('M15 5l-7 7 7 7'),cima:ic('M6 15l6-6 6 6'),baixo:ic('M6 9l6 6 6-6'),xis:ic('M6 6l12 12M18 6L6 18'),play:ic('M7 5l12 7-12 7z'),pausa:ic('M8 5v14M16 5v14'),lapis:ic('M4 20h4L19 9l-4-4L4 16zM13 7l4 4')};
+
+/* ---- leitura do texto da cifra ---- */
+const AC=/^\(?[A-G][#b]?(?:maj|min|dim|aug|sus|add|[mM°ºø+\-#b\d()]|\/\d)*(?:\/[A-G][#b]?)?\)?$/;
+const semNota=l=>l.replace(/\*[^*]*\*/g,m=>' '.repeat(m.length));
+function ehAcordes(l){const t=semNota(l).split(/[\s|]+/).filter(x=>x&&!/^(%|-|x\d+|\d+x|:|\/\/?)$/i.test(x));return t.length>0&&t.every(x=>AC.test(x))}
+const S12=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],B12=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const pc=n=>({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[n[0]]+(n[1]=='#'?1:n[1]=='b'?11:0))%12;
+function bemol(tom,n){const m=/^\s*([A-G][#b]?)(m(?!aj))?/.exec(tom||'');return m?[5,10,3,8,1].includes((pc(m[1])+(m[2]?3:0)+n+24)%12):false}
+const trocaAc=(a,n,b)=>a.replace(/(^\(?|\/)([A-G][#b]?)/g,(_,p,r)=>p+(b?B12:S12)[(pc(r)+n+24)%12]);
+function primeiro(t){for(const l of t.split('\n'))if(ehAcordes(l))return semNota(l).match(/[A-G][#b]?m?/)[0];return ''}
+function transpor(txt,n,tom){
+  n=((n%12)+12)%12;if(!n)return txt;const b=bemol(tom||primeiro(txt),n);
+  return txt.split('\n').map(l=>{if(!ehAcordes(l))return l;let o='';
+    for(const m of l.matchAll(/\*[^*]*\*|\||[^\s|*]+/g)){const cola=m.index>0&&!/\s/.test(l[m.index-1]);
+      o=o.padEnd(Math.max(m.index,o.length+(o&&!cola?1:0)));o+=AC.test(m[0])?trocaAc(m[0],n,b):m[0]}
+    return o}).join('\n')}
+function quebra(c,l,cols){const r=[];
+  while(Math.max(c.length,l.length)>cols){let k=cols;
+    const ok=k=>!(k<c.length&&c[k-1]!=' '&&c[k]!=' ')&&!(k<l.length&&l[k-1]!=' ');
+    while(k>0&&!ok(k))k--;if(!k)k=cols;
+    r.push([c.slice(0,k).trimEnd(),l.slice(0,k).trimEnd()]);c=c.slice(k);l=l.slice(k);
+    const e=Math.min(c.trim()?c.search(/\S/):99,l.trim()?l.search(/\S/):99);if(e<99){c=c.slice(e);l=l.slice(e)}else return r}
+  r.push([c,l]);return r}
+const notas=s=>esc(s).replace(/\*([^*]+)\*/g,'<i>$1</i>');
+const linhaAc=c=>c.trim()?`<pre class="c">${notas(c).replace(/\|/g,'<span class="b">|</span>')}</pre>`:'';
+/* cada [Divisão] vira um bloco (para o GPS); data-l guarda a linha do texto, para telas diferentes se alinharem */
+function desenha(txt,cols,soLetra){
+  const L=txt.replace(/\r/g,'').replace(/\t/g,'    ').split('\n').map(x=>x.trimEnd());let h='<section class="bl">',m,vazio=true,b=0;
+  const com=(i,t)=>`<div class="m" data-l="${i}">${esc(t)}</div>`;
+  for(let i=0;i<L.length;i++){const l=L[i];
+    if(!l){if(!vazio)h+='<pre> </pre>';vazio=true;continue}
+    if(m=/^\s*\[([^\]]+)\]\s*(.*)$/.exec(l)){h+=`</section><section class="bl" data-b="${b++}"><h3 data-l="${i}"><span>${esc(m[1])}</span>${m[2]?`<i>${esc(m[2].replace(/\*/g,'').trim())}</i>`:''}</h3>`;vazio=true;
+      if(L[i+1]==='')i++;continue}
+    if(m=/^\s*\*([^*]+)\*$/.exec(l)){h+=com(i,m[1]);vazio=false;continue}
+    if(ehAcordes(l)){const k=i,p=L[i+1],par=p&&!ehAcordes(p)&&!/^\s*[\[*]/.test(p);
+      if(soLetra){const c=[...l.matchAll(/\*([^*]+)\*/g)].map(x=>x[1]).join(' · ');if(c){h+=com(k,c);vazio=false}continue}
+      if(par)i++;vazio=false;
+      quebra(l,par?p:'',cols).forEach(([c,t],n)=>{h+=`<div${n?'':` data-l="${k}"`}>`+linhaAc(c)+(t.trim()?`<pre>${notas(t)}</pre>`:'')+'</div>'})}
+    else{vazio=false;quebra('',soLetra?l.trim().replace(/ {2,}/g,' '):l,cols).forEach(([,t],n)=>{h+=`<pre${n?'':` data-l="${i}"`}>${notas(t)}</pre>`})}}
+  return h+'</section>'}
+const blocos=t=>{const v={};return t.split('\n').map(l=>/^\s*\[([^\]]+)\]/.exec(l)?.[1].trim()).filter(x=>x!=null).map(n=>{const k=n.toLowerCase();v[k]=(v[k]||0)+1;return v[k]>1?`${n} (${v[k]})`:n})};
+function colunas(el){const s=document.createElement('pre');s.style.cssText='position:absolute;visibility:hidden;font-weight:700';s.textContent='0'.repeat(50);el.append(s);const w=s.getBoundingClientRect().width/50;s.remove();const e=getComputedStyle(el);return Math.max(12,Math.floor((el.clientWidth-parseFloat(e.paddingLeft)-parseFloat(e.paddingRight))/w))}
+
+
+/* ---- dados: cifras, músicos e cultos (as listas) ---- */
+let D={cifras:[],musicos:[],cultos:[]},papel='abrindo',euId=null,conta='',modo='entrar',instalar=null;
+let S={v:'inicio',aba:'cultos',cu:null,id:null,top:0,tons:false,limpo:false,previa:false,d:null,como:null,gps:true,cond:false,ini:0},adm=false,tocando=false,trava=null,salvando=false;
+const largo=()=>matchMedia('(min-width:1000px) and (min-height:521px)').matches;
+let tam=ls.get('cifra-tam',largo()?30:Math.min(innerWidth,innerHeight)>=700?26:21),vel=ls.get('cifra-vel',4),codigo=ls.get('cifra-convite','');
+const cifra=id=>D.cifras.find(c=>c.id==id),culto=id=>D.cultos.find(c=>c.id==id),musico=id=>D.musicos.find(m=>m.id==id);
+const eu=()=>S.como?musico(S.como):musico(euId);
+const cantor=m=>m?.tipo=='cantor';
+const vePalco=()=>{const m=S.como||!adm?eu():null,g=ls.get('cifra-acordes',{})[m?.id||'host'];return g??!cantor(m)};
+const host=()=>adm&&!S.como;
+const lider=()=>host()||!!(S.cu&&culto(S.cu)?.lideres?.includes(eu()?.id));
+const novoId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const hojeISO=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
+function dia(iso){const[a,m,d]=iso.split('-').map(Number),t=new Date(a,m-1,d).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});return iso==hojeISO()?'Hoje, '+t:t[0].toUpperCase()+t.slice(1)}
+const quando=c=>dia(c.data)+(c.hora?' às '+c.hora:'');
+const ordem=(a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora);
+const somaTom=(t,n)=>n&&t?trocaAc(t,(n+12)%12,bemol(t,n)):t;
+const volta12=n=>((n+5)%12+12)%12-5;
+const tomDe=c=>c.tom||primeiro(c.texto);
+function opTons(t,sel){const i=t?pc(t):0;return [...Array(12).keys()].map(k=>{const n=volta12(k-i);return{n,nome:somaTom(t||'C',n),sel:n==sel}})}
+
+/* ---- tom: a lista tem o tom do culto; o músico pode trocar só no aparelho dele ---- */
+const item=()=>culto(S.cu)?.itens.find(i=>i.c==S.id);
+const chave=()=>(S.cu||'')+'/'+S.id;
+const meu=()=>{const t=ls.get('cifra-tom2',{})[chave()];return t&&t.b==(item()?.n||0)&&t.t==cifra(S.id).tom?t.n:null};
+const tomAtual=()=>meu()??(item()?.n||0);
+function poeTom(n){const t=ls.get('cifra-tom2',{});if(n==null)delete t[chave()];else t[chave()]={n:volta12(n),b:item()?.n||0,t:cifra(S.id).tom};ls.set('cifra-tom2',t);corpo()}
+
+/* ---- telas ---- */
+const msg=t=>{const m=$('msg');if(m){m.className=t=='Salvando…'?'ok':'';m.textContent=t}};
+const M='<div id="msg" role="status"></div>';
+const classe=()=>{document.body.className=S.v=='ler'?'palco'+(S.limpo?' limpo':'')+(S.tons?' comtom':''):''};
+function tela(){
+  if(S.v=='ler'&&(!cifra(S.id)||S.cu&&!culto(S.cu)))S.v='inicio';
+  if((S.v=='cifra'||S.v=='culto')&&!(adm&&S.d))S.v='inicio';
+  if(S.v!='ler')para();
+  const painelHost=host()&&S.v!='ler';
+  classe();
+  if(S.v=='ler')tLer();else if(!painelHost)tMusico();else({inicio:tHost,cifra:tCifra,culto:tCulto})[S.v]()}
+
+function tMusico(){const m=eu();if(!m)return tEntrada();
+  const L=D.cultos.filter(c=>c.musicos.includes(m.id)&&c.data>=hojeISO()).sort(ordem);
+  app.innerHTML=`${S.como?`<header class="como"><div class="tt"><b>Vendo como ${esc(m.nome)}</b><small>${cantor(m)?'Cantor':'Instrumental'}</small></div><button data-a="sairComo">Voltar ao painel</button></header>`:''}<div class="rol"><div class="col casa"><h1>Olá, ${esc(m.nome)}</h1>
+  ${L.map(c=>`<button class="play" data-a="tocar" data-i="${esc(c.id)}"><span class="q">${esc(quando(c))}</span><b>${esc(c.nome)}</b><ol>${c.itens.filter(i=>cifra(i.c)).map(i=>{const x=cifra(i.c);return `<li><span>${esc(x.titulo)}</span><span class="tom">${esc(somaTom(tomDe(x),i.n))}</span></li>`}).join('')}</ol><span class="ir">Abrir cifras</span></button>`).join('')||'<p style="font-size:20px">Você não está em nenhuma lista por enquanto. Quando for escalado, ela aparece aqui.</p>'}${S.como?'':pe()}</div></div>`}
+
+const pe=()=>`<div class="conta">${botaoInstalar()}<button data-a="sairConta">Sair da conta</button><small>${esc(conta)}</small></div>`;
+const instalado=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone;
+const botaoInstalar=()=>instalado()?'':instalar?'<button class="p" data-a="instala">Instalar no aparelho</button>':/iphone|ipad|ipod/i.test(navigator.userAgent)?'<p class="dim">Para instalar no iPhone: toque em Compartilhar e depois em Adicionar à Tela de Início.</p>':'';
+
+/* ---- entrada: login, convite e primeiro acesso ---- */
+const meio=(t,x)=>`<div class="rol entrada"><div class="meio"><h1>${t}</h1>${x}</div></div>`;
+function tEntrada(){const sair=`<button data-a="sairConta">Usar outra conta</button><small>${esc(conta)}</small>`,velho=$('email')?.value||'';
+  app.innerHTML=({
+    abrindo:()=>meio('Cifras no palco','<p class="dim" role="status">Abrindo…</p>'),
+    semconfig:()=>meio('Falta conectar o Firebase','<p>Cole a configuração do projeto no arquivo <code>firebase-config.js</code>. O passo a passo está no README do repositório.</p>'),
+    fora:()=>meio(codigo?'Você foi convidado':'Cifras no palco',`<p>${codigo?'Entre ou crie sua conta para ver as listas em que você foi escalado.':'Entre para ver suas listas.'}</p><button class="p" data-a="google">Entrar com Google</button><p class="dim">ou com e-mail</p>
+      <form id="flogin"><label>E-mail<input id="email" type="email" autocomplete="email" autocapitalize="none" value="${esc(velho)}"></label><label>Senha<input id="senha" type="password" autocomplete="${modo=='criar'?'new-password':'current-password'}"></label>${M}<button class="p">${modo=='criar'?'Criar conta':'Entrar'}</button></form>
+      <button data-a="modo">${modo=='criar'?'Já tenho conta':'Criar conta nova'}</button>${modo=='criar'?'':'<button class="liso" data-a="lembra">Esqueci a senha</button>'}`),
+    semconvite:()=>meio('Falta o seu convite',`<p>Abra o link que o responsável te enviou ou digite o código do convite.</p><form id="fcod"><input id="cod" class="codigo" aria-label="Código do convite" maxlength="12" autocomplete="off" autocapitalize="characters" value="${esc(codigo)}">${M}<button class="p">Usar convite</button></form>${sair}`),
+    semdono:()=>meio('Primeiro acesso',`<p>Este app ainda não tem responsável. Quem assumir cria as cifras, monta as listas e convida os músicos.</p>${M}<button class="p" data-a="assume">Sou o responsável</button>${sair}`)
+  }[papel]||(()=>meio('Cifras no palco','<p class="dim">Abrindo…</p>')))()}
+
+function tHost(){const nomes=c=>c.musicos.map(i=>musico(i)?.nome).filter(Boolean).join(', ');
+  const li=c=>`<div class="li"><div><small>${esc(quando(c))}</small><b>${esc(c.nome)}</b><small>${c.itens.length} ${c.itens.length==1?'cifra':'cifras'}${nomes(c)?' · '+esc(nomes(c)):''}</small></div><div class="acoes"><button class="p" data-a="tocar" data-i="${esc(c.id)}"${c.itens.length?'':' disabled'}>Abrir</button><button data-a="edCulto" data-i="${esc(c.id)}">Editar</button></div></div>`,gr=x=>`<div class="gr">${x}</div>`;
+  const fut=D.cultos.filter(c=>c.data>=hojeISO()).sort(ordem),pas=D.cultos.filter(c=>c.data<hojeISO()).sort((a,b)=>ordem(b,a));
+  const T={
+    cultos:()=>`<div class="cab"><h1>Listas</h1><button class="p" data-a="novoCulto">Nova lista</button></div>${gr(fut.map(li).join('')||'<p class="dim">Nenhuma lista marcada. Crie uma com a data do culto, as cifras e os músicos.</p>')}${pas.length?'<h2>Cultos anteriores</h2>'+gr(pas.map(li).join('')):''}`,
+    cifras:()=>`<div class="cab"><h1>Cifras</h1><button class="p" data-a="novaCifra">Nova cifra</button></div>${gr([...D.cifras].sort((a,b)=>a.titulo.localeCompare(b.titulo)).map(c=>`<div class="li cf"><button class="ver" data-a="verCifra" data-i="${esc(c.id)}" aria-label="Ver ${esc(c.titulo)}, tom ${esc(tomDe(c)||'não informado')}"><span class="tom">${esc(tomDe(c)||'–')}</span><span><b>${esc(c.titulo)}</b><small>${esc([c.artista,c.compositor].filter(Boolean).join(' · '))}</small></span></button><button data-a="edCifra" data-i="${esc(c.id)}">Editar</button></div>`).join('')||'<p class="dim">Nenhuma cifra ainda.</p>')}`,
+    musicos:()=>`<div class="cab"><h1>Músicos</h1></div>${gr(`<form class="card" id="fmus"><label>Nome do novo músico<input id="mnome" autocomplete="off"></label><label>O que ele vê<select id="mtipo"><option value="instrumental">Instrumental: cifra completa</option><option value="cantor">Cantor: só a letra</option></select></label><button class="p">Adicionar músico</button></form>`+(D.musicos.map(m=>`<div class="li"><div><b>${esc(m.nome)}</b><small>${m.entrou?'Já entrou no app':`Convite <code class="cod">${esc(m.codigo)}</code>`}</small></div><div class="seg">${[['instrumental','Instrumental'],['cantor','Cantor']].map(([k,n])=>`<button data-a="tag" data-i="${esc(m.id)}" data-t="${k}" aria-pressed="${cantor(m)==(k=='cantor')}">${n}</button>`).join('')}</div><div class="acoes">${m.entrou?`<button data-a="novoConvite" data-i="${esc(m.id)}">Novo convite</button>`:`<button data-a="copia" data-i="${esc(m.id)}">Copiar convite</button>`}<button data-a="como" data-i="${esc(m.id)}">Ver como</button><button class="x" data-a="tiraMus" data-i="${esc(m.id)}">Remover</button></div></div>`).join('')||'<p class="dim">Cadastre quem toca com você. Cada um recebe um convite, entra com a própria conta e vê só as listas em que está.</p>'))}`};
+  app.innerHTML=`<header><div class="tt"><b>Cifras no palco</b></div><button data-a="conta" aria-expanded="${!!S.conta}">Conta</button></header>${S.conta?`<section class="conta painelconta"><button data-a="exporta">Baixar cópia dos dados</button><button data-a="importa">Importar cópia</button><input type="file" id="arq" accept=".json,application/json" hidden>${botaoInstalar()}<button data-a="sairConta">Sair da conta</button><small>${esc(conta)}</small></section>`:''}<nav class="abas menu" aria-label="Painel">${[['cultos','Listas'],['cifras','Cifras'],['musicos','Músicos']].map(([k,n])=>`<button data-a="aba" data-i="${k}" aria-current="${S.aba==k}">${n}</button>`).join('')}</nav>${M}<div class="rol"><div class="col">${T[S.aba]()}</div></div>`}
+
+const topo=(ex,t)=>`<header class="col topo"><button data-a="sair">Voltar</button><div class="tt"><b>${t}</b></div>${ex?'<button class="x" data-a="excluir">Excluir</button>':''}<button class="p" data-a="salvar">Salvar</button></header>${M}`;
+function tCifra(){const d=S.d,ex=!!cifra(d.id),TT=['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'],TM=['Cm','C#m','Dm','Ebm','Em','Fm','F#m','Gm','G#m','Am','Bbm','Bm'],T=[...TT,...TM];if(d.tom&&!T.includes(d.tom))T.unshift(d.tom);
+  app.innerHTML=topo(ex,ex?'Editar cifra':'Nova cifra')+`<div class="rol"><div class="col gr" style="grid-template-columns:minmax(0,1fr)"><div class="card"><div class="duas quatro"><label>Título<input id="titulo" value="${esc(d.titulo)}"></label><label>Artista<input id="artista" value="${esc(d.artista)}"></label>
+  <label>Compositor (opcional)<input id="compositor" value="${esc(d.compositor)}"></label>
+  <label>Tom<select id="tom"><option value="">Escolha</option>${T.map(t=>`<option${t==d.tom?' selected':''}>${t}</option>`).join('')}</select></label></div><p class="dim">O tom aqui é só a indicação. Para mudar os acordes, use −½ tom e +½ tom.</p></div>
+  <div class="card"><div class="acoes marcas"><button class="vd" data-a="marca" data-i="[]">[Divisão]</button><button class="az" data-a="marca" data-i="**">*Comentário*</button><button data-a="marca" data-i="|">| Compasso</button><button data-a="maius" title="Deixa o trecho selecionado em maiúsculas">Maiúsculas</button><button data-a="edM">−½ tom</button><button data-a="edP">+½ tom</button><button class="p" data-a="previa" id="bprev"></button></div>
+  <div class="dois"><textarea id="texto" aria-label="Cifra" spellcheck="false" autocapitalize="off">
+${esc(d.texto)}</textarea><div class="prev cif" id="prev" role="region" aria-label="Como fica no palco" tabindex="0"></div></div>
+  <details><summary>Como escrever a cifra</summary><p><code>[Intro]</code> <code>[Verso]</code> <code>[Refrão]</code> marcam as divisões, em vermelho.<br><code>*repetir 3x*</code> asteriscos abrem e fecham um comentário, em azul.<br><code>| G | D | Em | C |</code> barras separam os compassos.</p></details></div></div></div>`;previa()}
+function previa(){const p=$('prev');if(!p)return;const l=largo();if(l)S.previa=false;p.hidden=!S.previa&&!l;$('texto').hidden=S.previa;$('bprev').textContent=S.previa?'Voltar a editar':'Ver no palco';if(!p.hidden)p.innerHTML=desenha(S.d.texto,colunas(p))}
+function tCulto(){const d=S.d,ex=!!culto(d.id),r=$('rol2')?.scrollTop||0,todos=[...D.musicos,...d.novos],fora=D.cifras.filter(c=>!d.itens.some(i=>i.c==c.id));
+  app.innerHTML=topo(ex,ex?'Editar lista':'Nova lista')+`<div class="rol" id="rol2"><div class="col gr dois"><div class="gr" style="grid-template-columns:minmax(0,1fr)"><div class="card"><label>Nome<input id="nome" value="${esc(d.nome)}"></label><div class="duas"><label>Data do culto<input id="data" type="date" value="${esc(d.data)}"></label><label>Horário (opcional)<input id="hora" type="time" value="${esc(d.hora)}"></label></div></div>
+  <div class="card"><h2>Cifras, na ordem do culto</h2>${d.itens.map((i,k)=>{const c=cifra(i.c);return c?`<div class="it"><b><span>${k+1}</span>${esc(c.titulo)}</b><select data-tom="${k}" aria-label="Tom de ${esc(c.titulo)}">${opTons(tomDe(c),i.n).map(o=>`<option value="${o.n}"${o.sel?' selected':''}>${esc(o.nome)}</option>`).join('')}</select><i class="vao"></i><button data-a="sobe" data-i="${k}" aria-label="Subir"${k?'':' disabled'}>${I.cima}</button><button data-a="desce" data-i="${k}" aria-label="Descer"${k<d.itens.length-1?'':' disabled'}>${I.baixo}</button><button class="x" data-a="tira" data-i="${k}" aria-label="Tirar da lista">${I.xis}</button></div>`:''}).join('')}
+  ${fora.length?`<select id="maisCifra" aria-label="Adicionar cifra"><option value="">Adicionar cifra…</option>${fora.map(c=>`<option value="${esc(c.id)}">${esc(c.titulo)}${c.artista?' – '+esc(c.artista):''}</option>`).join('')}</select>`:`<p class="dim">${D.cifras.length?'Todas as cifras já estão na lista.':'Crie uma cifra primeiro, na aba Cifras.'}</p>`}</div></div>
+  <div class="card"><h2>Quem vai ministrar</h2><p class="dim">Só quem estiver marcado vê esta lista. O líder ganha o GPS e pode conduzir as telas da banda; você já é líder.</p>${todos.length?`<div class="acoes pes">${todos.map(m=>{const on=d.musicos.includes(m.id);return `<div class="li"><div><b>${esc(m.nome)}</b><small>${cantor(m)?'Cantor':'Instrumental'}</small></div><div class="acoes"><button data-a="marcaMus" data-i="${esc(m.id)}" aria-pressed="${on}">${on?'Escalado':'Escalar'}</button><button data-a="marcaLid" data-i="${esc(m.id)}" aria-pressed="${!!d.lideres?.includes(m.id)}"${on?'':' disabled'}>Líder</button></div></div>`}).join('')}</div>`:''}
+  <form class="acoes" id="fnovo"><input id="novoMus" aria-label="Nome do músico" placeholder="Nome de um novo músico" autocomplete="off" style="flex:1 1 240px;width:auto"><select id="novoTipo" aria-label="Tag do novo músico" style="width:auto"><option value="instrumental">Instrumental</option><option value="cantor">Cantor</option></select><button>Adicionar</button></form></div></div></div>`;$('rol2').scrollTop=r}
+
+function tLer(){const c=cifra(S.id),cu=culto(S.cu),ab=cu?cu.itens.map(i=>cifra(i.c)).filter(Boolean):[];
+  app.innerHTML=`<header class="${ab.length>1?'':'so1'}"><button data-a="fechar" aria-label="Voltar">${I.volta}</button>${ab.length>1?`<nav class="abas" aria-label="Cifras do culto">${ab.map(a=>`<button data-a="troca" data-i="${esc(a.id)}" aria-current="${a.id==S.id}">${esc(a.titulo)}</button>`).join('')}</nav>`:`<div class="tt"><b>${esc(c.titulo)}</b></div>`}${host()?`<button data-a="edCifra" id="bed" data-i="${esc(c.id)}" aria-label="Editar esta cifra">${I.lapis}<span>Editar</span></button>`:''}</header>${M}
+  <button data-a="segue" id="bseg" hidden></button><div class="rol cif" id="rol" tabindex="-1"></div><section id="tons" aria-label="Tom" hidden></section><section id="gps" aria-label="GPS" hidden></section>
+  <footer><button data-a="tons" id="btom"></button><button data-a="acordes" id="bac">Acordes</button>
+  <div class="g let"><button data-a="letM" aria-label="Diminuir letra">A−</button><button data-a="letP" aria-label="Aumentar letra">A+</button></div>
+  <div class="g vel"><button data-a="velM" aria-label="Rolar mais devagar">−</button><output id="ovel"></output><button data-a="velP" aria-label="Rolar mais rápido">+</button></div>
+  <button data-a="play" id="play" aria-label="Rolagem automática"></button></footer>`;
+  tGps();corpo();$('rol').scrollTop=S.top;botoes();barra();const at=app.querySelector('.abas [aria-current=true]');if(at)at.parentNode.scrollLeft=at.offsetLeft-Math.max(0,(at.parentNode.clientWidth-at.offsetWidth)/2)}
+let lCif=0;
+function ajusta(){const r=$('rol');if(!r||r.clientWidth==lCif)return;const l=linhaTopo();corpo();vaiLinha(l)}
+function corpo(){const c=cifra(S.id),r=$('rol'),f=r.scrollHeight?r.scrollTop/r.scrollHeight:0;r.style.fontSize=tam+'px';lCif=r.clientWidth;
+  r.innerHTML=desenha(transpor(c.texto,tomAtual(),tomDe(c)),colunas(r),!vePalco())+'<div class="fim"></div>';r.scrollTop=f*r.scrollHeight;painel()}
+function painel(){const c=cifra(S.id),t=tomDe(c),n=tomAtual(),h=$('tons'),b=$('btom'),host=adm&&!S.como&&S.cu;
+  b.innerHTML=`Tom <b class="tom">${esc(somaTom(t,n)||'–')}</b>`;b.setAttribute('aria-expanded',S.tons);h.hidden=!S.tons;if(!S.tons)return;
+  h.innerHTML=`<div><div><h2>Tom de ${esc(c.titulo)}</h2><p class="dim">Tom ${S.cu?'da lista':'original'}: ${esc(somaTom(t,item()?.n||0))}. A troca vale só neste aparelho${host?' até você salvar para todos':''}.</p></div><div class="teclas">${opTons(t,n).map(o=>`<button data-a="tomDe" data-i="${o.n}" aria-pressed="${o.sel}">${esc(o.nome)}</button>`).join('')}</div>
+  <div class="acoes"><button data-a="orig"${meu()==null?' disabled':''}>Desfazer</button>${host?`<button class="p" data-a="tomTodos"${n==(item()?.n||0)?' disabled':''}>Salvar para todos</button>`:''}<button data-a="tons">Fechar</button></div></div>`}
+function botoes(){const p=$('play');if(!p)return;p.innerHTML=tocando?I.pausa+'<span>Parar rolagem</span>':I.play+'<span>Rolar sozinho</span>';p.setAttribute('aria-pressed',tocando);p.className=tocando?'on':'';p.closest('footer').className=tocando?'tocando':'';$('ovel').textContent=vel+'×';const a=$('bac'),v=vePalco();a.className=v?'':'off';a.setAttribute('aria-pressed',v)}
+
+/* ---- salvar ---- */
+const guarda=x=>{try{x?localStorage.setItem('cifra-rascunho2',JSON.stringify(x)):localStorage.removeItem('cifra-rascunho2')}catch{}};
+async function publica(muda,depois={}){
+  if(salvando)return;salvando=true;msg('Salvando…');
+  const antes={...S},nova={...D,...muda};
+  if(S.d)guarda({v:S.v,d:S.d});Object.assign(S,depois);
+  try{await B.grava(D,nova);
+    guarda();D=nova;salvando=false;tela();if(pend){const p=pend;pend=null;recebeDados(p)}return true}
+  catch(e){const muda=S.v!=antes.v;Object.assign(S,antes);salvando=false;if(muda&&!$('msg'))tela();
+    pend=null;msg({offline:'Sem internet. O que você digitou continua aqui; salve quando a conexão voltar.',demora:'A conexão está lenta e não deu para confirmar. Confira em instantes antes de salvar de novo.',PERMISSION_DENIED:'Sua conta não pode salvar.'}[e?.code]||'Não foi possível salvar. O que você digitou continua aqui; tente de novo.')}}
+const poe=(l,x)=>l.some(a=>a.id==x.id)?l.map(a=>a.id==x.id?x:a):[...l,x];
+const novoMusico=(nome,tipo)=>({id:novoId('m'),nome,tipo,codigo:B.codigoNovo(),entrou:false,uid:null});
+
+/* ---- rolagem automática e tela acesa ---- */
+let ult=0,pos=0;
+function passo(t){if(!tocando)return;const r=$('rol');if(!r)return para();
+  if(ult){if(Math.abs(r.scrollTop-pos)>3)pos=r.scrollTop;pos+=vel*5*Math.min(t-ult,100)/1000;r.scrollTop=pos;if(r.scrollTop+r.clientHeight>=r.scrollHeight-1)return para()}
+  ult=t;requestAnimationFrame(passo)}
+function toca(){tocando=true;ult=0;pos=$('rol').scrollTop;botoes();requestAnimationFrame(passo)}
+function para(){tocando=false;botoes()}
+async function acesa(){try{if(!trava||trava.released)trava=await navigator.wakeLock.request('screen')}catch{}}
+function vizinha(n){const l=(culto(S.cu)?.itens||[]).filter(i=>cifra(i.c)),k=l.findIndex(i=>i.c==S.id)+n;if(!l[k])return false;const lp=S.limpo;abre(l[k].c,S.cu);S.limpo=lp;classe();$('rol').classList.add(n>0?'dir':'esq');return true}
+/* deslizar o dedo para os lados troca de cifra */
+let tq=null;
+app.addEventListener('touchstart',e=>{tq=e.touches.length==1&&e.target.closest('#rol')?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
+const larga=()=>{const r=$('rol');if(r&&r.style.transform){r.classList.add('solta');r.style.transform='';setTimeout(()=>r.classList.remove('solta'),200)}};
+app.addEventListener('touchmove',e=>{const r=$('rol');if(!tq||!r)return;if(e.touches.length>1){tq=null;return larga()}const x=e.touches[0].clientX-tq.x,y=e.touches[0].clientY-tq.y;if(!tq.h&&(Math.abs(x)<12||Math.abs(x)<Math.abs(y)*1.7))return;tq.h=1;
+  const l=(culto(S.cu)?.itens||[]).filter(i=>cifra(i.c)),k=l.findIndex(i=>i.c==S.id);r.classList.remove('dir','esq','solta');r.style.transform=`translateX(${x*(l[k+(x<0?1:-1)]?1:.2)}px)`},{passive:true});
+app.addEventListener('touchcancel',()=>{tq=null;larga()},{passive:true});
+app.addEventListener('touchend',e=>{if(!tq)return larga();const t=e.changedTouches[0],x=t.clientX-tq.x,y=t.clientY-tq.y;tq=null;if(Math.abs(x)>50&&Math.abs(x)>Math.abs(y)*1.7){solto();vizinha(x<0?1:-1)}larga()},{passive:true});
+
+/* ---- posição por linha do texto: vale para qualquer tamanho de letra, com ou sem acordes ---- */
+const FOLGA=14;
+const marcos=()=>{const r=$('rol'),y=r.getBoundingClientRect().top-r.scrollTop;return [...r.querySelectorAll('[data-l]')].map(e=>({l:+e.dataset.l,y:e.getBoundingClientRect().top-y}))};
+function linhaTopo(){const r=$('rol'),t=r.scrollTop+FOLGA,m=marcos();if(!m.length||t<=m[0].y)return 0;let i=m.length-1;while(i&&m[i].y>t)i--;const a=m[i],b=m[i+1]||{l:a.l+1,y:r.scrollHeight};return a.l+Math.min(1,(t-a.y)/Math.max(1,b.y-a.y))*(b.l-a.l)}
+function yLinha(l){const m=marcos();if(!m.length||l<=m[0].l)return 0;let i=m.length-1;while(i&&m[i].l>l)i--;const a=m[i],b=m[i+1]||{l:a.l+1,y:a.y+30};return Math.max(0,a.y+Math.min(1,(l-a.l)/(b.l-a.l))*(b.y-a.y)-FOLGA)}
+const vaiLinha=l=>{$('rol').scrollTop=yLinha(l)};
+let alvo=null;
+function suave(y){const r=$('rol'),ja=alvo!=null;if(matchMedia('(prefers-reduced-motion:reduce)').matches||Math.abs(r.scrollTop-y)>r.clientHeight*1.5){alvo=null;r.scrollTop=y;return}
+  alvo=y;if(ja)return;let p=r.scrollTop;const f=()=>{const q=$('rol');if(alvo==null||q!=r)return alvo=null;p+=(alvo-p)*.18;if(Math.abs(alvo-p)<.6){r.scrollTop=alvo;return alvo=null}r.scrollTop=p;requestAnimationFrame(f)};requestAnimationFrame(f)}
+
+/* ---- GPS: leva a cifra ao bloco e acende por um instante ---- */
+let blocoAtual=-1,luz=0;
+function irBloco(k){const r=$('rol'),e=r?.querySelector(`[data-b="${k}"]`);if(!e)return false;alvo=null;if(tocando)pos=0;
+  r.scrollTop+=e.getBoundingClientRect().top-r.getBoundingClientRect().top-FOLGA;
+  r.querySelectorAll('.luz').forEach(x=>x.classList.remove('luz'));void e.offsetWidth;e.classList.add('luz');clearTimeout(luz);luz=setTimeout(()=>e.classList.remove('luz'),2200);blocoAtual=k;marcaBloco();return true}
+function marcaBloco(){document.querySelectorAll('#gps .blocos button').forEach(b=>b.setAttribute('aria-current',b.dataset.i==blocoAtual))}
+function tGps(){const g=$('gps');if(!g)return;g.hidden=!lider();if(g.hidden)return;g.className=S.gps?'':'fechado';const b=blocos(cifra(S.id).texto);blocoAtual=-1;
+  g.innerHTML=`<div class="acoes"><button data-a="gps" aria-expanded="${S.gps}">GPS ${S.gps?I.baixo:I.cima}</button><span class="dim" id="gmsg">${S.cond?'As telas da banda seguem você':S.cu?'Só na sua tela':''}</span>${S.cu?`<button data-a="conduz" aria-pressed="${S.cond}" class="${S.cond?'vivo':''}">${S.cond?'Conduzindo':'Conduzir banda'}</button>`:''}</div>${S.gps?`<div class="blocos">${b.map((n,i)=>`<button data-a="bloco" data-i="${i}">${esc(n)}</button>`).join('')||'<span class="dim">Esta cifra não tem divisões entre colchetes.</span>'}</div>`:''}`}
+
+/* ---- espelhamento: quem conduz manda música, linha e bloco; os outros seguem ---- */
+const ABA=Math.random().toString(36).slice(2,10);
+let segue=ls.get('cifra-segue',true),livre=false,vivo=null,seq=0,gAtual={b:-1,g:0};
+const aoVivo=()=>vivo&&!vivo.fim&&vivo.cu==S.cu;
+function barra(){const b=$('bseg');if(!b)return;const on=aoVivo()&&!S.cond;b.hidden=!on;if(on){b.textContent=!B.ligado?'Sem internet: rolando por conta própria':!segue?'Seguir líder':livre?'Voltar ao líder':'Seguindo o líder';b.className=segue&&!livre?'vivo':''}if($('bed'))$('bed').hidden=S.cond||on}
+function estado(x){return{cu:S.cu,c:S.id,l:$('rol')?Math.round(linhaTopo()*100)/100:0,...gAtual,de:ABA,ini:S.ini,n:++seq,t:B.agora(),m:host()?'host':eu()?.id||'',...x}}
+let relogio=null;
+function envia(x){if(x&&'g'in x)gAtual={b:x.b,g:x.g};if(!S.cond||S.v!='ler')return;
+  const ja=()=>{clearTimeout(relogio);relogio=null;if(!S.cond&&!x?.fim)return;B.fala(estado(x)).catch(e=>{if(e?.code=='PERMISSION_DENIED'&&S.cond){S.cond=false;tGps();barra();const g=$('gmsg');if(g)g.textContent='Sua conta não pode conduzir esta lista'}})};
+  if(x)ja();else if(!relogio)relogio=setTimeout(ja,180)}
+function assume(){if(!B.ligado){$('gmsg').textContent='Sem internet para conduzir';return}
+  S.cond=true;S.ini=B.agora();livre=false;tGps();barra();
+  envia({})}
+function solta(){envia({fim:true});S.cond=false;tGps();barra()}
+function recebe(e){if(!e||typeof e!='object'||e.de==ABA||!culto(e.cu)||!cifra(e.c)||!(e.m=='host'||culto(e.cu).lideres?.includes(e.m)))return;
+  if(!(B.agora()-e.t<4*36e5))return;
+  if(vivo&&(e.de==vivo.de?e.n<=vivo.n&&!(e.fim&&!vivo.fim):e.ini<vivo.ini&&!vivo.fim))return;
+  if(e.fim&&vivo&&e.de!=vivo.de)return;
+  if(S.cond&&e.cu==S.cu){if(e.fim||e.ini<S.ini)return;S.cond=false;tGps();$('gmsg').textContent='Outro líder assumiu a condução'}
+  const antes=vivo;vivo=e;if(!antes||e.c!=antes.c||e.g!=antes.g)livre=false;
+  if(!e.fim&&segue&&!livre)aplica(e,false,antes);barra()}
+function aplica(e,volta,antes){
+  if(S.v!='ler'){if(S.v!='inicio'||host()||volta||!culto(e.cu).musicos.includes(eu()?.id)||(antes&&antes.c==e.c&&antes.g==e.g))return}else if(S.cu!=e.cu)return;
+  const nova=S.v!='ler'||S.id!=e.c;if(nova){const lp=S.limpo;abre(e.c,e.cu);if(lp){S.limpo=true;classe()}}
+  if(tocando)para();
+  if(!volta&&e.g&&(antes?e.g!=antes.g:B.agora()-e.t<4000&&e.t-e.g<1500)&&irBloco(+e.b))return;
+  if(volta||nova)vaiLinha(+e.l||0);else suave(yLinha(+e.l||0))}
+function solto(){if(aoVivo()&&!S.cond&&segue&&!livre){livre=true;alvo=null;barra()}}
+/* voltou a internet: quem conduz retoma */
+function ligou(on){if(!on)B.caiu();if(on&&S.cond&&S.v=='ler')envia({});if(S.v=='ler')barra();if(S.cond){const g=$('gmsg');if(g)g.textContent=on?'As telas da banda seguem você':'Sem internet: a banda não está seguindo'}}
+
+function abre(id,cu){para();gAtual={b:-1,g:0};alvo=null;Object.assign(S,{v:'ler',id,cu,top:0,limpo:false});tela();acesa();envia({})}
+
+/* ---- edição do texto ---- */
+function poeTexto(a,b,novo,s0,s1){const x=$('texto'),r=x.scrollTop;S.d.texto=x.value.slice(0,a)+novo+x.value.slice(b);x.value=S.d.texto;x.focus();x.setSelectionRange(s0,s1);x.scrollTop=r;previa()}
+function edTom(n){const x=$('texto'),a=x.selectionStart,b=x.selectionEnd,d=S.d,t=d.tom||primeiro(d.texto);
+  if(b>a&&!S.previa){const v=x.value,i=v.lastIndexOf('\n',a-1)+1;let f=v.indexOf('\n',b-1);if(f<0)f=v.length;const o=transpor(v.slice(i,f),n,t);return poeTexto(i,f,o,i,i+o.length)}
+  d.texto=transpor(d.texto,n,t);d.tom=somaTom(d.tom,n);const r=x.scrollTop;tCifra();$('texto').scrollTop=r}
+const mexe=f=>{f(S.d.itens);tCulto()};
+const confirma=(b,f)=>{if(!b.dataset.ok){const t=b.textContent;b.dataset.ok=1;b.textContent='Confirmar';setTimeout(()=>{delete b.dataset.ok;b.textContent=t},4000);return}f()};
+const A={
+  aba(i){S.aba=i;tela()},como(i){S.como=i;tela()},sairComo(){S.como=null;S.cond=false;tela()},
+  tocar(i){const c=culto(i)?.itens.find(x=>cifra(x.c));if(c)abre(c.c,i)},troca(i){solto();const lp=S.limpo;abre(i,S.cu);S.limpo=lp;classe()},verCifra(i){abre(i,null)},
+  fechar(){if(S.cond)solta();if(aoVivo())livre=true;S.v='inicio';S.limpo=false;S.tons=false;tela()},
+  tons(){S.tons=!S.tons;classe();painel()},tomDe:i=>poeTom(+i),orig:()=>poeTom(null),
+  tomTodos(){const n=tomAtual();publica({cultos:D.cultos.map(c=>c.id==S.cu?{...c,itens:c.itens.map(i=>i.c==S.id?{...i,n}:i)}:c)},{tons:false})},
+  letM(){tam=Math.max(11,tam-1);ls.set('cifra-tam',tam);corpo()},letP(){tam=Math.min(64,tam+1);ls.set('cifra-tam',tam);corpo()},
+  play(){solto();tocando?para():toca()},velM(){vel=Math.max(1,vel-1);ls.set('cifra-vel',vel);botoes()},velP(){vel=Math.min(15,vel+1);ls.set('cifra-vel',vel);botoes()},
+  novaCifra(){Object.assign(S,{v:'cifra',previa:false,de:'inicio',d:{id:novoId('c'),titulo:'',artista:'',compositor:'',tom:'',texto:''}});tela()},
+  edCifra(i){if(S.cond)solta();Object.assign(S,{v:'cifra',previa:false,de:S.v,d:{...cifra(i)}});tela()},
+  novoCulto(){Object.assign(S,{v:'culto',d:{id:novoId('l'),nome:'Culto',data:hojeISO(),hora:'',itens:[],musicos:[],lideres:[],novos:[]}});tela()},
+  edCulto(i){Object.assign(S,{v:'culto',d:{...structuredClone(culto(i)),novos:[]}});tela()},
+  sair(){guarda();S.v=S.v=='cifra'&&S.de=='ler'?'ler':'inicio';S.d=null;tela()},
+  salvar(){if(S.v=='cifra'){const d={...S.d,titulo:S.d.titulo.trim()};if(!d.titulo||!d.texto.trim())return msg('Preencha o título e a cifra.');
+      return publica({cifras:poe(D.cifras,d)},S.de=='ler'?{v:'ler',d:null}:{v:'inicio',aba:'cifras',d:null})}
+    const{novos,...c}=S.d;if(!c.nome.trim()||!c.data)return msg('Preencha o nome e a data do culto.');
+    publica({cultos:poe(D.cultos,c),musicos:[...D.musicos,...novos.filter(m=>!musico(m.id))]},{v:'inicio',aba:'cultos',d:null})},
+  excluir(_,b){confirma(b,()=>{const i=S.d.id;publica(S.v=='cifra'?{cifras:D.cifras.filter(c=>c.id!=i),cultos:D.cultos.map(c=>({...c,itens:c.itens.filter(x=>x.c!=i)}))}:{cultos:D.cultos.filter(c=>c.id!=i)},{v:'inicio',d:null})})},
+  tiraMus(i,b){confirma(b,()=>publica({musicos:D.musicos.filter(m=>m.id!=i),cultos:D.cultos.map(c=>({...c,musicos:c.musicos.filter(x=>x!=i),lideres:(c.lideres||[]).filter(x=>x!=i)}))}))},
+  async copia(i,b){const u=location.origin+location.pathname+'#m-'+musico(i).codigo;try{await navigator.clipboard.writeText(u);b.textContent='Copiado'}catch{msg(u)}},
+  marca(t){const x=$('texto'),a=x.selectionStart,b=x.selectionEnd,v=x.value.slice(a,b);if(S.previa)return;t=='|'?poeTexto(a,b,'| ',a+2,a+2):poeTexto(a,b,t[0]+v+t[1],a+1,a+1+v.length)},
+  maius(){const x=$('texto'),a=x.selectionStart,b=x.selectionEnd;if(b>a&&!S.previa)poeTexto(a,b,x.value.slice(a,b).toUpperCase(),a,b)},
+  edM:()=>edTom(-1),edP:()=>edTom(1),previa(){S.previa=!S.previa;previa()},
+  sobe:k=>mexe(l=>l.splice(k-1,0,...l.splice(k,1))),desce:k=>mexe(l=>l.splice(+k+1,0,...l.splice(k,1))),tira:k=>mexe(l=>l.splice(k,1)),
+  marcaMus(i){const l=S.d.musicos;if(l.includes(i)){l.splice(l.indexOf(i),1);S.d.lideres=(S.d.lideres||[]).filter(x=>x!=i)}else l.push(i);tCulto()},
+  marcaLid(i){const l=S.d.lideres||[];S.d.lideres=l.includes(i)?l.filter(x=>x!=i):[...l,i];tCulto()},
+  tag(i,b){const t=b.dataset.t;if(cantor(musico(i))!=(t=='cantor'))publica({musicos:D.musicos.map(m=>m.id==i?{...m,tipo:t}:m)})},
+  novoConvite(i,b){confirma(b,()=>publica({musicos:D.musicos.map(m=>m.id==i?{...m,codigo:B.codigoNovo(),entrou:false}:m)}))},
+  conta(){S.conta=!S.conta;tela()},modo(){modo=modo=='criar'?'entrar':'criar';tela()},
+  google(){tenta(B.google())},async lembra(){const e=$('email').value.trim();if(!e)return msg('Escreva seu e-mail primeiro.');if(await tenta(B.lembra(e))!==false)msg('Se houver uma conta com esse e-mail, enviamos o link para criar outra senha.')},
+  sairConta(){if(S.cond)solta();S.como=null;S.conta=false;S.v='inicio';S.d=null;guarda();B.saiConta()},
+  assume(){tenta(B.assumeApp())},
+  async instala(){const p=instalar;instalar=null;await p?.prompt();tela()},
+  exporta(){const {cifras,cultos}=D,musicos=D.musicos.map(({id,nome,tipo})=>({id,nome,tipo})),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({cifras,musicos,cultos},null,1)],{type:'application/json'}));a.download='cifras-dados-'+hojeISO()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},
+  importa(){$('arq').click()},
+  acordes(){const g=ls.get('cifra-acordes',{}),m=S.como||!adm?eu():null;g[m?.id||'host']=!vePalco();ls.set('cifra-acordes',g);const l=linhaTopo();corpo();vaiLinha(l);botoes()},
+  gps(){S.gps=!S.gps;tGps();ajusta()},bloco:k=>{const g=irBloco(+k);if(g)envia({b:+k,g:B.agora()})},
+  conduz(){S.cond?solta():assume()},
+  segue(){if(!segue)segue=true,livre=false;else if(livre)livre=false;else segue=false;ls.set('cifra-segue',segue);if(segue&&vivo)aplica(vivo,true);barra()}};
+const tenta=p=>p.then(()=>{},e=>{msg(e?.message&&!e.code?e.message:'Não deu certo. Tente de novo.');return false});
+/* importar junta com o que já existe; o que tem o mesmo id é substituído pelo do arquivo */
+async function importa(f){let x;try{x=JSON.parse(await f.text());if(!Array.isArray(x.cifras)||!Array.isArray(x.cultos)||x.cifras.some(c=>!/^[\w-]+$/.test(c.id)||!c.titulo||typeof c.texto!='string')||x.cultos.some(c=>!/^[\w-]+$/.test(c.id)||!Array.isArray(c.itens)))throw 0}catch{return msg('Este arquivo não é uma cópia do Cifras no palco.')}
+  const junta=(a,b)=>b.reduce(poe,a),mus=(x.musicos||[]).filter(m=>/^[\w-]+$/.test(m.id)&&m.nome).map(m=>{const v=musico(m.id);return v?{...v,nome:m.nome,tipo:m.tipo}:{...novoMusico(m.nome,m.tipo=='cantor'?'cantor':'instrumental'),id:m.id}}),musicos=junta(D.musicos,mus),tem=i=>musicos.some(m=>m.id==i);
+  await publica({cifras:junta(D.cifras,x.cifras),musicos,cultos:junta(D.cultos,x.cultos.map(c=>({hora:'',...c,musicos:(c.musicos||[]).filter(tem),lideres:(c.lideres||[]).filter(tem)})))},{conta:false})}
+app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)return A[b.dataset.a](b.dataset.i,b);
+  if(e.target.closest('#rol')&&!String(getSelection())){S.limpo=!S.limpo;classe();ajusta()}});
+app.addEventListener('input',e=>{const i=e.target.id;if(S.d&&i&&typeof S.d[i]=='string'&&i!='id')S.d[i]=e.target.value;if(i=='texto'&&largo())previa()});
+app.addEventListener('change',e=>{const x=e.target;if(x.id=='arq'&&x.files[0])return importa(x.files[0]);if(x.id=='maisCifra'&&x.value)mexe(l=>l.push({c:x.value,n:0}));else if(x.dataset.tom)S.d.itens[x.dataset.tom].n=+x.value});
+app.addEventListener('submit',e=>{e.preventDefault();const f=e.target.id;
+  if(f=='flogin'){const m=$('email').value.trim(),s=$('senha').value;if(!m||!s)return msg('Escreva o e-mail e a senha.');msg('');tenta(modo=='criar'?B.cria(m,s):B.entra(m,s))}
+  if(f=='fcod')usaConvite($('cod').value);
+  if(f=='fmus'){const n=$('mnome').value.trim();n?publica({musicos:[...D.musicos,novoMusico(n,$('mtipo').value)]}):msg('Escreva o nome do músico.')}
+  if(f=='fnovo'){const n=$('novoMus').value.trim();if(n){const m=novoMusico(n,$('novoTipo').value);S.d.novos.push(m);S.d.musicos.push(m.id);tCulto()}}});
+app.addEventListener('scroll',e=>{if(e.target.id=='rol'){S.top=e.target.scrollTop;envia()}},true);
+addEventListener('keydown',e=>{if(S.v!='ler'||(e.key==' '&&e.target.closest?.('button')))return;
+  const s={PageDown:1,ArrowRight:1,ArrowDown:1,' ':1,PageUp:-1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!s)return;e.preventDefault();solto();const r=$('rol');r.scrollBy({top:s*r.clientHeight*.8})});
+for(const t of['touchmove','wheel'])app.addEventListener(t,e=>{if(e.target.closest('#rol'))solto()},{passive:true});
+let larg=innerWidth;addEventListener('resize',()=>{if(innerWidth==larg)return;larg=innerWidth;if(S.v=='ler')ajusta();if(S.v=='cifra')previa()});
+function leCodigo(){const m=/^#m-([A-Z0-9]+)$/i.exec(location.hash);if(m){codigo=m[1].toUpperCase();ls.set('cifra-convite',codigo);history.replaceState(null,'',location.pathname)}}
+addEventListener('hashchange',()=>{leCodigo();if(papel=='semconvite'&&codigo)usaConvite(codigo);else if(!adm&&S.v=='inicio')tela()});
+async function usaConvite(c){if(await tenta(B.usaConvite(c))!==false){codigo='';ls.set('cifra-convite','')}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.v=='ler')acesa()});
+
+/* guarda o que está sendo digitado se o app for fechado no meio */
+const rascunho=()=>{if(adm&&S.d&&!salvando)guarda({v:S.v,d:S.d})};
+addEventListener('pagehide',rascunho);document.addEventListener('visibilitychange',()=>{if(document.hidden)rascunho()});
+
+/* ---- dados chegando: na abertura, ao entrar na conta e sempre que o responsável salva ---- */
+let pend=null,tentou=false;
+function recebeDados(x){if(salvando){pend=x;return}
+  const antes=papel,novo=x.D||{cifras:[],musicos:[],cultos:[]},igual=antes==x.papel&&euId==(x.eu||null)&&JSON.stringify(D)==JSON.stringify(novo);
+  papel=x.papel;conta=x.conta||'';adm=papel=='dono';euId=x.eu||null;if(igual&&papel!='abrindo')return;D=novo;
+  if(S.como&&!musico(S.como))S.como=null;
+  if(papel=='semconvite'&&codigo&&!tentou){tentou=true;tela();return usaConvite(codigo)}if(papel!='semconvite')tentou=false;
+  if(adm&&antes!='dono'){try{const r=JSON.parse(localStorage.getItem('cifra-rascunho2'));if(r){const{novos,...z}=r.d,y=(r.v=='cifra'?cifra:culto)(z.id);if(JSON.stringify(z)!=JSON.stringify(y)){S.v=r.v;S.d=r.d}else guarda()}}catch{}}
+  else if(adm&&S.d)return;
+  if(S.v=='ler'&&$('rol')&&cifra(S.id)&&(!S.cu||culto(S.cu))){const l=linhaTopo(),lp=S.limpo,b=blocoAtual,toca_=tocando;tela();S.limpo=lp;classe();ajusta();vaiLinha(l);blocoAtual=b;marcaBloco();if(toca_)toca()}
+  else{const n=$('mnome')?.value,t=$('mtipo')?.value,y=app.querySelector('.rol')?.scrollTop;tela();if(n&&$('mnome')){$('mnome').value=n;$('mtipo').value=t}if(antes==papel&&y&&app.querySelector('.rol'))app.querySelector('.rol').scrollTop=y}
+  if(vivo&&segue&&!livre&&antes!=papel&&!vivo.fim)aplica(vivo,true)}
+
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalar=e;if(S.v=='inicio'&&!S.d&&papel=='musico')tela()});
+leCodigo();tela();document.fonts?.ready.then(()=>{if(S.v=='ler')corpo()});
+B.inicia(recebeDados,e=>{recebe(e)},ligou);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
