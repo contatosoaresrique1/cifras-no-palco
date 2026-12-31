@@ -293,3 +293,18 @@ footer{padding-bottom:calc(6px + var(--sb))}#tons{padding-bottom:calc(12px + var
 .painel #app{padding-left:0}.menu{width:calc(92px + var(--sl));padding-left:calc(8px + var(--sl))}}
 @media(min-width:900px) and (min-height:521px){.menu{padding-bottom:calc(20px + var(--sb))}}
 @media(min-width:1000px) and (min-height:521px){footer,#gps[hidden]~footer,.comtom #gps~footer{padding-bottom:8px;margin-bottom:calc(16px + var(--sb))}.limpo #gps{padding-bottom:18px}}
+
+/* ---- aviso da próxima parte: aparece só nos segundos antes da troca ---- */
+#avi{grid-area:rol;align-self:end;justify-self:center;z-index:3;position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;max-width:calc(100% - 20px);min-height:66px;margin:0 10px 10px;padding:7px 24px;border-radius:33px;background:#1d1a10;color:var(--ink);box-shadow:0 0 0 1.5px #6b5518,0 0 24px 12px #000;pointer-events:none;white-space:nowrap}
+#avi[hidden]{display:none}#avi>*{position:relative}.limpo #avi{margin-bottom:calc(12px + var(--sb))}
+#avi>div{min-width:0}#avi .s{display:block;font-size:16px;line-height:1.2;color:var(--vivo)}#avi p{margin:0;display:flex;align-items:baseline;gap:10px}
+#avi b{font-size:25px;font-weight:800;color:var(--div);line-height:1.2;overflow:hidden;text-overflow:ellipsis}#avi.mus b{font-size:22px}#avi b.tom{color:var(--ac);flex:none}#avi.mus b:not(.tom){color:var(--ink)}
+#avi .d{font-size:18px;overflow:hidden;text-overflow:ellipsis;min-width:0}#avi p>b{flex:none;max-width:100%}#avi.mus p>b:not(.tom){flex:0 1 auto;min-width:0}
+#avi:has(button){padding-right:6px}#avi button{pointer-events:auto;flex:none;width:48px;min-height:48px;padding:0;border-radius:24px;background:none}
+#avi>.enche,#tl .enche{position:absolute;inset:0;background:#4a3800;transform-origin:0 50%;animation:enche var(--d) var(--f) linear both}@keyframes enche{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.blocos button.vem,.palco .abas button.vem{box-shadow:inset 0 0 0 3px var(--vivo)}
+#gmsg:empty{display:none!important}#gps .acoes .avt{background:none;color:var(--dim);gap:7px;font-weight:600;flex:1 1 auto;padding:0 6px}.avt em{font-style:normal}#gps .acoes .avt span{display:inline;flex:none;order:0}
+@media(max-width:374px),(max-height:520px) and (min-width:560px){#gps .acoes .avt em{display:none}#gps .acoes button{padding:0 10px}}
+#tl footer.ja{position:relative;color:var(--vivo)}#tl footer.ja>*{position:relative}#tl footer.ja .enche{position:absolute;inset:-.25em -.6em;border-radius:.6em}#tl footer.ja b:not(.tom){color:#fff}
+@media(min-width:1000px) and (min-height:521px){#avi{min-height:80px;margin-bottom:18px;gap:16px;border-radius:40px;padding:8px 32px}#avi b,#avi.mus b{font-size:32px}#avi .d{font-size:22px}#avi .s{font-size:18px}}
+@media(prefers-reduced-motion:no-preference){#avi:not([hidden]){animation:sobe .22s var(--sai)}}

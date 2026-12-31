@@ -89,10 +89,10 @@ const tomDe=c=>c.tom||primeiro(c.texto);
 function opTons(t,sel){const i=t?pc(t):0;return [...Array(12).keys()].map(k=>{const n=volta12(k-i);return{n,nome:somaTom(t||'C',n),sel:n==sel}})}
 
 /* ---- tom: a lista tem o tom do culto; o músico pode trocar só no aparelho dele ---- */
-const item=()=>culto(S.cu)?.itens.find(i=>i.c==S.id);
-const chave=()=>(S.cu||'')+'/'+S.id;
-const meu=()=>{const t=ls.get('cifra-tom2',{})[chave()];return t&&t.b==(item()?.n||0)&&t.t==cifra(S.id).tom?t.n:null};
-const tomAtual=()=>meu()??(item()?.n||0);
+const item=(id=S.id)=>culto(S.cu)?.itens.find(i=>i.c==id);
+const chave=(id=S.id)=>(S.cu||'')+'/'+id;
+const meu=(id=S.id)=>{const t=ls.get('cifra-tom2',{})[chave(id)];return t&&t.b==(item(id)?.n||0)&&t.t==cifra(id).tom?t.n:null};
+const tomAtual=(id=S.id)=>meu(id)??(item(id)?.n||0);
 function poeTom(n){const t=ls.get('cifra-tom2',{});if(n==null)delete t[chave()];else t[chave()]={n:volta12(n),b:item()?.n||0,t:cifra(S.id).tom};ls.set('cifra-tom2',t);corpo()}
 
 /* ---- telas ---- */
@@ -162,12 +162,12 @@ function tCulto(){const d=S.d,ex=!!culto(d.id),r=$('rol2')?.scrollTop||0,todos=[
 
 function tLer(){const c=cifra(S.id),cu=culto(S.cu),ab=cu?cu.itens.map(i=>cifra(i.c)).filter(Boolean):[];
   app.innerHTML=`<header class="${ab.length>1?'':'so1'}"><button data-a="fechar" aria-label="Voltar">${I.volta}</button>${ab.length>1?`<nav class="abas" aria-label="Cifras do culto">${ab.map(a=>`<button data-a="troca" data-i="${esc(a.id)}" aria-current="${a.id==S.id}">${esc(a.titulo)}</button>`).join('')}</nav>`:`<div class="tt"><b>${esc(c.titulo)}</b></div>`}${host()?`<button data-a="edCifra" id="bed" data-i="${esc(c.id)}" aria-label="Editar esta cifra">${I.lapis}<span>Editar</span></button>`:''}<button data-a="segue" id="bseg" hidden></button></header>${M}
-  <div class="rol cif" id="rol" tabindex="-1"></div><section id="tons" aria-label="Tom" hidden></section><section id="gps" aria-label="GPS" hidden></section>
+  <div class="rol cif" id="rol" tabindex="-1"></div><div id="avi" role="status" hidden></div><section id="tons" aria-label="Tom" hidden></section><section id="gps" aria-label="GPS" hidden></section>
   <footer><button data-a="tons" id="btom"></button><button data-a="acordes" id="bac">${I.acordes}<span>Acordes</span></button>
   <div class="g let"><button data-a="letM" aria-label="Diminuir letra">A−</button><button data-a="letP" aria-label="Aumentar letra">A+</button></div>
   <div class="g vel"><button data-a="velM" aria-label="Rolar mais devagar">−</button><output id="ovel"></output><button data-a="velP" aria-label="Rolar mais rápido">+</button></div>
   <button data-a="play" id="play" aria-label="Rolagem automática"></button></footer>`;
-  tGps();corpo();$('rol').scrollTop=S.top;botoes();barra();centraAba()}
+  tGps();corpo();$('rol').scrollTop=S.top;botoes();barra();centraAba();avPinta()}
 function centraAba(){const at=app.querySelector('.abas [aria-current=true]');if(at)at.parentNode.scrollLeft=at.offsetLeft-Math.max(0,(at.parentNode.clientWidth-at.offsetWidth)/2)}
 let lCif=0;
 function ajusta(){const r=$('rol');if(!r||r.clientWidth==lCif)return;const l=linhaTopo();corpo();vaiLinha(l)}
@@ -236,7 +236,31 @@ function irBloco(k){const r=$('rol'),e=r?.querySelector(`[data-b="${k}"]`);if(!e
   r.querySelectorAll('.luz').forEach(x=>x.classList.remove('luz'));void e.offsetWidth;e.classList.add('luz');clearTimeout(luz);luz=setTimeout(()=>e.classList.remove('luz'),2800);blocoAtual=k;marcaBloco();return true}
 function marcaBloco(){document.querySelectorAll('#gps .blocos button').forEach(b=>b.setAttribute('aria-current',b.dataset.i==blocoAtual))}
 function tGps(){const g=$('gps');if(!g)return;g.hidden=!lider();if(g.hidden)return;g.className=S.gps?'':'fechado';const b=blocos(cifra(S.id).texto);blocoAtual=-1;
-  g.innerHTML=`<div class="acoes"><button data-a="gps" aria-expanded="${S.gps}">GPS ${S.gps?I.baixo:I.cima}</button><span class="dim" id="gmsg">${S.cond?'As telas da banda seguem você':S.cu?'Só na sua tela':''}</span>${S.cu?`<button data-a="conduz" aria-pressed="${S.cond}" class="${S.cond?'vivo':''}">${S.cond?'Conduzindo':'Conduzir banda'}</button>`:''}</div>${S.gps?`<div class="blocos">${b.map((n,i)=>`<button data-a="bloco" data-i="${i}">${esc(n)}</button>`).join('')||'<span class="dim">Esta cifra não tem divisões entre colchetes.</span>'}</div>`:''}`}
+  g.innerHTML=`<div class="acoes"><button data-a="gps" aria-expanded="${S.gps}">GPS ${S.gps?I.baixo:I.cima}</button><span class="dim" id="gmsg">${S.cond?'':S.cu?'Só na sua tela':''}</span>${S.cond?`<button data-a="avTempo" class="avt">${avRotulo()}</button>`:''}${S.cu?`<button data-a="conduz" aria-pressed="${S.cond}" class="${S.cond?'vivo':''}">${S.cond?'Conduzindo':'Conduzir banda'}</button>`:''}</div>${S.gps?`<div class="blocos">${b.map((n,i)=>`<button data-a="bloco" data-i="${i}">${esc(n)}</button>`).join('')||'<span class="dim">Esta cifra não tem divisões entre colchetes.</span>'}</div>`:''}`;avMarca()}
+
+/* ---- aviso: quem conduz escolhe a próxima parte ou música no último acorde; a banda lê "A seguir" e só depois a tela muda.
+   só o aparelho do líder conta o tempo; os outros mostram o aviso e mudam quando ele manda ---- */
+let av=null,avT=0;
+const avSeg=()=>ls.get('cifra-aviso',3);
+const avRotulo=()=>{const n=avSeg();return `${ic('M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z')}<span>${n?`<em>Aviso </em>${n} s`:'<em>Sem </em>aviso'}</span>`};
+function avPede(c,b){if(!S.cond||!avSeg()||av&&av.c==c&&av.b==b)return avVai(c,b);if(b<0&&c==S.id)return av&&A.avSai();
+  clearTimeout(avT);av={c,b,t:B.agora(),d:avSeg()*1000};avT=setTimeout(()=>avVai(c,b),av.d);avPinta();envia({})}
+function avVai(c,b){avFim();if(S.v!='ler'||!cifra(c))return;
+  if(b<0){solto();const lp=S.limpo;abre(c,S.cu);S.limpo=lp;return classe()}
+  if(c==S.id&&irBloco(b))envia({b,g:B.agora()})}
+function avFim(){clearTimeout(avT);if(av){av=null;avPinta()}}
+function avRecebe(e){const a=e.av,vale=!e.fim&&a&&cifra(a.c)&&a.b>=-1&&a.d>0&&a.d<=1e4&&(S.v=='telao'||S.v=='ler'&&S.cu==e.cu&&segue);if(!vale)return avFim();
+  if(av&&av.t==a.t)return;clearTimeout(avT);av={c:a.c,b:a.b,t:a.t,d:a.d};
+  avT=setTimeout(avFim,Math.max(0,av.d-avFoi())+2500);/* o líder caiu no meio: o aviso não fica preso */avPinta()}
+const avFoi=()=>Math.max(0,Math.min(av.d,B.agora()-av.t));
+/* o que mostrar: nome da parte e o primeiro acorde (ou as primeiras palavras); na troca de música, nome, tom e a parte de entrada */
+function avTexto(ac,n){const c=cifra(av.c),t=tomDe(c),P=partes(transpor(c.texto,n,t));if(av.b<0)return{musica:true,nome:c.titulo,tom:ac?somaTom(t,n):'',det:P[0]?.nome||''};
+  const p=P.find(x=>x.b==av.b);if(!p)return null;const l=p.txt.find(x=>x&&ehAcordes(x)),v=p.txt.find(x=>x.trim()&&!ehAcordes(x)&&!/^\s*\*[^*]+\*$/.test(x));
+  return{nome:p.nome,tom:ac&&l?semNota(l).split(/[\s|]+/).find(x=>AC.test(x)).replace(/^\(|\)$/g,''):'',det:ac?'':(v||'').replace(/\*[^*]*\*/g,'').trim().replace(/ {2,}/g,' ')}}
+const avTempoCss=()=>`--d:${av.d}ms;--f:-${Math.round(avFoi())}ms`;
+function avPinta(){if(S.v=='telao')return tlPinta();const z=$('avi');if(!z)return;const x=av&&avTexto(vePalco(),tomAtual(av.c));z.hidden=!x;z.className=x?.musica?'mus':'';z.style.cssText=x?avTempoCss():'';
+  z.innerHTML=x?`<i class="enche"></i><div><span class="s">A seguir${x.musica&&x.det?' · '+esc(x.det):''}</span><p><b>${esc(x.nome)}</b>${x.tom?`<b class="tom">${esc(x.tom)}</b>`:''}${!x.musica&&x.det?`<span class="d">${esc(x.det)}</span>`:''}</p></div>${S.cond?`<button data-a="avSai" aria-label="Cancelar a troca">${I.xis}</button>`:''}`:'';avMarca()}
+function avMarca(){for(const b of document.querySelectorAll('.blocos button,.abas button'))b.classList.toggle('vem',!!av&&S.cond&&(b.dataset.a=='bloco'?av.c==S.id&&av.b==b.dataset.i:av.b<0&&av.c==b.dataset.i))}
 
 /* ---- espelhamento: quem conduz manda música, linha e bloco; os outros seguem ---- */
 const ABA=Math.random().toString(36).slice(2,10);
@@ -245,7 +269,7 @@ const aoVivo=()=>vivo&&!vivo.fim&&vivo.cu==S.cu;
 function barra(){const b=$('bseg');if(!b)return;const on=aoVivo()&&!S.cond,era=b.hidden;b.hidden=!on;
   if(on){const [k,t,d]=!B.ligado?['fora','Offline','Sem internet: rolando por conta própria']:!segue?['solto','Seguir','Você não está seguindo o líder. Toque para seguir']:livre?['volta','Voltar','Você saiu do ponto do líder. Toque para voltar']:['junto','Ao vivo','Sua tela segue o líder. Toque para parar de seguir'];b.className=k;b.innerHTML=`<i></i>${t}`;b.title=d;b.setAttribute('aria-label',t+'. '+d)}
   if($('bed'))$('bed').hidden=S.cond||on;if(era==on)centraAba()}
-function estado(x){return{cu:S.cu,c:S.id,l:viagem?viagem.l:pousado()?pouso.l:$('rol')?Math.round(linhaTopo()*100)/100:0,...gAtual,de:ABA,ini:S.ini,n:++seq,t:B.agora(),m:host()?'host':eu()?.id||'',...x}}
+function estado(x){return{cu:S.cu,c:S.id,l:viagem?viagem.l:pousado()?pouso.l:$('rol')?Math.round(linhaTopo()*100)/100:0,...gAtual,de:ABA,ini:S.ini,n:++seq,t:B.agora(),m:host()?'host':eu()?.id||'',av,...x}}
 let relogio=null;
 function envia(x){if(x&&'g'in x)gAtual={b:x.b,g:x.g};if(!S.cond||S.v!='ler')return;
   const ja=()=>{clearTimeout(relogio);relogio=null;if(!S.cond&&!x?.fim)return;B.fala(estado(x)).catch(e=>{if(e?.code=='PERMISSION_DENIED'&&S.cond){S.cond=false;tGps();barra();const g=$('gmsg');if(g)g.textContent='Sua conta não pode conduzir esta lista'}})};
@@ -253,14 +277,14 @@ function envia(x){if(x&&'g'in x)gAtual={b:x.b,g:x.g};if(!S.cond||S.v!='ler')retu
 function assume(){if(!B.ligado){$('gmsg').textContent='Sem internet para conduzir';return}
   S.cond=true;S.ini=B.agora();livre=false;tGps();barra();
   envia({})}
-function solta(){envia({fim:true});S.cond=false;tGps();barra()}
+function solta(){avFim();envia({fim:true});S.cond=false;tGps();barra()}
 function recebe(e){if(!e||typeof e!='object'||e.de==ABA||!culto(e.cu)||!cifra(e.c)||!(e.m=='host'||culto(e.cu).lideres?.includes(e.m)))return;
   if(!(B.agora()-e.t<4*36e5))return;
   if(vivo&&(e.de==vivo.de?e.n<=vivo.n&&!(e.fim&&!vivo.fim):e.ini<vivo.ini&&!vivo.fim))return;
   if(e.fim&&vivo&&e.de!=vivo.de)return;
-  if(S.cond&&e.cu==S.cu){if(e.fim||e.ini<S.ini)return;S.cond=false;tGps();$('gmsg').textContent='Outro líder assumiu a condução'}
-  const antes=vivo;vivo=e;if(S.v=='telao')return tlSegue(e);if(!antes||e.c!=antes.c||e.g!=antes.g)livre=false;
-  if(!e.fim&&segue&&!livre)aplica(e,false,antes);barra()}
+  if(S.cond&&e.cu==S.cu){if(e.fim||e.ini<S.ini)return;avFim();S.cond=false;tGps();$('gmsg').textContent='Outro líder assumiu a condução'}
+  const antes=vivo;vivo=e;if(S.v=='telao'){avRecebe(e);return tlSegue(e)}if(!antes||e.c!=antes.c||e.g!=antes.g)livre=false;
+  if(!e.fim&&segue&&!livre)aplica(e,false,antes);avRecebe(e);barra()}
 function aplica(e,volta,antes){
   if(S.v!='ler'){if(S.v!='inicio'||host()||volta||!culto(e.cu).musicos.includes(eu()?.id)||(antes&&antes.c==e.c&&antes.g==e.g))return}else if(S.cu!=e.cu)return;
   const nova=S.v!='ler'||S.id!=e.c;if(nova){const lp=S.limpo;abre(e.c,e.cu);if(lp){S.limpo=true;classe()}}
@@ -270,7 +294,7 @@ function aplica(e,volta,antes){
   if(volta||nova)vaiLinha(+e.l||0);else suave(yLinha(+e.l||0))}
 function solto(){viagem=null;if(aoVivo()&&!S.cond&&segue&&!livre){livre=true;alvo=null;barra()}}
 /* voltou a internet: quem conduz retoma */
-function ligou(on){if(!on)B.caiu();if(S.v=='telao')tlPinta();if(on&&S.cond&&S.v=='ler')envia({});if(S.v=='ler')barra();if(S.cond){const g=$('gmsg');if(g)g.textContent=on?'As telas da banda seguem você':'Sem internet: a banda não está seguindo'}}
+function ligou(on){if(!on)B.caiu();if(S.v=='telao')tlPinta();if(on&&S.cond&&S.v=='ler')envia({});if(S.v=='ler')barra();if(S.cond){const g=$('gmsg');if(g)g.textContent=on?'':'Sem internet: a banda não está seguindo'}}
 
 /* ---- telão: um PC ligado na tela do palco. mostra só a parte atual, no maior tamanho que couber, e segue quem conduz ---- */
 let tl={c:null,cu:null,i:0,visto:''},tlFora=0,tlBarra=0,tlEspera=0;
@@ -302,7 +326,8 @@ function tlPinta(){const z=$('tl');if(!z)return;const cu=tlLista(),c=tl.c&&cifra
   const it=(cu?.itens||[]).filter(i=>cifra(i.c)),k=it.findIndex(i=>i.c==c.id),prox=q?(q.nome||'')+(q.nome&&q.obs?' '+q.obs:''):it[k+1]?cifra(it[k+1].c).titulo:'';
   const corpo=p&&(p.letra||tlAc()&&p.txt.length)?desenha(p.txt.join('\n').replace(/^\n+/,''),999,!tlAc()):'';
   const topo=`<header><h2>${p?.nome&&corpo?`<b>${esc(p.nome)}</b>${p.obs?`<i>${esc(p.obs)}</i>`:''}`:''}</h2><span class="tlm">${esc(c.titulo)}${tlAc()?` <b class="tom">${esc(somaTom(t,n)||'')}</b>`:''}</span>${st}</header>`;
-  const pe=`<footer>${prox?`<span>${q?'A seguir':'Próxima música'}</span><b>${esc(prox)}</b>`:''}</footer>`;
+  const a=av&&avTexto(tlAc(),culto(tl.cu)?.itens.find(i=>i.c==av.c)?.n||0);
+  const pe=a?`<footer class="ja" style="${avTempoCss()}"><i class="enche"></i><span>A seguir</span><b>${esc(a.nome)}</b>${a.tom?`<b class="tom">${esc(a.tom)}</b>`:''}${a.musica&&a.det?`<span>${esc(a.det)}</span>`:''}</footer>`:`<footer>${prox?`<span>${q?'A seguir':'Próxima música'}</span><b>${esc(prox)}</b>`:''}</footer>`;
   const meio=corpo||`<div class="tlnome"><b>${esc(p?.nome||c.titulo)}</b>${p?.obs?`<i>${esc(p.obs)}</i>`:''}</div>`;
   const ch=[c.id,tl.i,tlAc(),meio].join('|'),muda=ch!=tl.visto;z.className=tlAc()?'ac':'so';
   if(!muda){z.querySelector('header').outerHTML=topo;z.querySelector('footer').outerHTML=pe;return}
@@ -335,8 +360,8 @@ const mexe=f=>{f(S.d.itens);tCulto()};
 const confirma=(b,f)=>{if(!b.dataset.ok){const t=b.textContent;b.dataset.ok=1;b.textContent='Confirmar';setTimeout(()=>{delete b.dataset.ok;b.textContent=t},4000);return}f()};
 const A={
   aba(i){S.aba=i;S.conta=false;tela()},como(i){S.como=i;tela()},sairComo(){S.como=null;S.cond=false;tela()},
-  tocar(i){const c=culto(i)?.itens.find(x=>cifra(x.c));if(c)abre(c.c,i)},troca(i){solto();const lp=S.limpo;abre(i,S.cu);S.limpo=lp;classe()},verCifra(i){abre(i,null)},
-  fechar(){if(S.cond)solta();if(aoVivo())livre=true;S.v='inicio';S.limpo=false;S.tons=false;tela()},
+  tocar(i){const c=culto(i)?.itens.find(x=>cifra(x.c));if(c)abre(c.c,i)},troca:i=>avPede(i,-1),verCifra(i){abre(i,null)},
+  fechar(){if(S.cond)solta();if(aoVivo())livre=true;avFim();S.v='inicio';S.limpo=false;S.tons=false;tela()},
   tons(){S.tons=!S.tons;classe();painel()},tomDe:i=>poeTom(+i),orig:()=>poeTom(null),
   tomTodos(){const n=tomAtual();publica({cultos:D.cultos.map(c=>c.id==S.cu?{...c,itens:c.itens.map(i=>i.c==S.id?{...i,n}:i)}:c)},{tons:false})},
   letM(){tam=Math.max(11,tam-1);ls.set('cifra-tam',tam);corpo()},letP(){tam=Math.min(64,tam+1);ls.set('cifra-tam',tam);corpo()},
@@ -371,7 +396,8 @@ const A={
   exporta(){const {cifras,cultos}=D,musicos=D.musicos.map(({id,nome,tipo})=>({id,nome,tipo})),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({cifras,musicos,cultos},null,1)],{type:'application/json'}));a.download='cifras-dados-'+hojeISO()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},
   importa(){$('arq').click()},
   acordes(){const g=ls.get('cifra-acordes',{}),m=S.como||!adm?eu():null;g[m?.id||'host']=!vePalco();ls.set('cifra-acordes',g);const l=linhaTopo();corpo();vaiLinha(l);botoes()},
-  gps(){S.gps=!S.gps;tGps();ajusta()},bloco:k=>{const g=irBloco(+k);if(g)envia({b:+k,g:B.agora()})},
+  gps(){S.gps=!S.gps;tGps();ajusta()},bloco:k=>avPede(S.id,+k),avSai(){avFim();envia({})},
+  avTempo(_,b){const l=[0,2,3,5];ls.set('cifra-aviso',l[(l.indexOf(avSeg())+1)%4]);b.innerHTML=avRotulo()},
   conduz(){S.cond?solta():assume()},
   segue(){if(!segue)segue=true,livre=false;else if(livre)livre=false;else segue=false;ls.set('cifra-segue',segue);if(segue&&vivo)aplica(vivo,true);barra()}};
 const tenta=p=>p.then(()=>{},e=>{msg(e?.message&&!e.code?e.message:'Não deu certo. Tente de novo.');return false});
