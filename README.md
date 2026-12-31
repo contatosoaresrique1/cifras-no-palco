@@ -34,3 +34,7 @@ Em outro terminal, com Playwright instalado e um `cifras-dados.json` na raiz:
 ```bash
 node ferramentas/teste.cjs
 ```
+
+## Telão do palco
+
+Em um PC, abra **Conta > Abrir modo telão** (ou **Modo telão**, na tela inicial do músico). Ele mostra só a parte atual em letra grande e segue quem conduz a banda. As setas do teclado passam as partes se ninguém estiver conduzindo.

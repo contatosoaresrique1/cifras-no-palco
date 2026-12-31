@@ -97,21 +97,21 @@ function poeTom(n){const t=ls.get('cifra-tom2',{});if(n==null)delete t[chave()];
 /* ---- telas ---- */
 const msg=t=>{const m=$('msg');if(m){m.className=t=='Salvando…'?'ok':'';m.textContent=t}};
 const M='<div id="msg" role="status"></div>';
-const classe=()=>{document.body.className=S.v!='ler'?(host()&&S.v=='inicio'?'painel':''):'palco'+(S.limpo?' limpo':'')+(S.tons?' comtom':'')};
+const classe=()=>{if(S.v=='telao'){document.body.className='telao';return}document.body.className=S.v!='ler'?(host()&&S.v=='inicio'?'painel':''):'palco'+(S.limpo?' limpo':'')+(S.tons?' comtom':'')};
 function tela(){
   if(S.v=='ler'&&(!cifra(S.id)||S.cu&&!culto(S.cu)))S.v='inicio';
   if((S.v=='cifra'||S.v=='culto')&&!(adm&&S.d))S.v='inicio';
   if(S.v!='ler')para();
   const painelHost=host()&&S.v!='ler';
   classe();
-  if(S.v=='ler')tLer();else if(!painelHost)tMusico();else({inicio:tHost,cifra:tCifra,culto:tCulto})[S.v]()}
+  if(S.v=='telao')tTelao();else if(S.v=='ler')tLer();else if(!painelHost)tMusico();else({inicio:tHost,cifra:tCifra,culto:tCulto})[S.v]()}
 
 function tMusico(){const m=eu();if(!m)return tEntrada();
   const L=D.cultos.filter(c=>c.musicos.includes(m.id)&&c.data>=hojeISO()).sort(ordem);
   app.innerHTML=`${S.como?`<header class="como"><div class="tt"><b>Vendo como ${esc(m.nome)}</b><small>${cantor(m)?'Cantor':'Instrumental'}</small></div><button data-a="sairComo">Voltar ao painel</button></header>`:''}<div class="rol"><div class="col casa"><div class="ola">${LOGO}<h1>Olá, ${esc(m.nome)}</h1></div>
   ${L.map(c=>`<button class="play" data-a="tocar" data-i="${esc(c.id)}"><span class="ch">${folhinha(c.data)}<span><span class="q">${esc(quando(c))}</span><b>${esc(c.nome)}</b></span></span>${faixas(c)}<span class="ir">${I.play}Abrir cifras</span></button>`).join('')||`<div class="nada">${arte()}<p>Você não está em nenhuma lista por enquanto. Quando for escalado, ela aparece aqui.</p></div>`}${S.como?'':pe()}</div></div>`}
 
-const pe=()=>`<div class="conta">${botaoInstalar()}<button data-a="sairConta">Sair da conta</button><small>${esc(conta)}</small></div>`;
+const pe=()=>`<div class="conta">${botaoInstalar()}${largo()?'<button data-a="telao">Modo telão</button>':''}<button data-a="sairConta">Sair da conta</button><small>${esc(conta)}</small></div>`;
 const instalado=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone;
 const botaoInstalar=()=>instalado()?'':instalar?'<button class="p" data-a="instala">Instalar no aparelho</button>':/iphone|ipad|ipod/i.test(navigator.userAgent)?'<p class="dim">Para instalar no iPhone: toque em Compartilhar e depois em Adicionar à Tela de Início.</p>':'';
 
@@ -138,7 +138,7 @@ function tHost(){const gente=c=>c.musicos.map(musico).filter(Boolean),nomes=c=>g
     cultos:()=>cab('Listas','novoCulto','Nova lista')+(fut.length?heroi(fut[0])+(fut.length>1?'<h2>Próximas</h2>'+gr(fut.slice(1).map(li).join('')):''):nada('Nenhuma lista marcada. Crie uma com a data do culto, as cifras e os músicos.'))+(pas.length?'<h2>Cultos anteriores</h2>'+gr(pas.map(li).join('')):''),
     cifras:()=>cab('Cifras','novaCifra','Nova cifra')+(D.cifras.length?`<div class="gr estante">${[...D.cifras].sort((a,b)=>a.titulo.localeCompare(b.titulo)).map(c=>`<div class="li cf"><button class="ver" data-a="verCifra" data-i="${esc(c.id)}" aria-label="Ver ${esc(c.titulo)}, tom ${esc(tomDe(c)||'não informado')}">${capa(c)}<span class="nm"><b>${esc(c.titulo)}</b><small>${esc([c.artista,c.compositor].filter(Boolean).join(' · '))}</small></span><span class="tom">${esc(tomDe(c)||'–')}</span></button><button class="lapis" data-a="edCifra" data-i="${esc(c.id)}" aria-label="Editar ${esc(c.titulo)}">${I.lapis}</button></div>`).join('')}</div>`:nada('Nenhuma cifra ainda. Cole a primeira e ela ganha uma capa como esta.')),
     musicos:()=>cab('Músicos','irNovo','Novo músico')+gr(D.musicos.map(m=>`<div class="li"><div class="ch">${rosto(m.nome)}<div><b>${esc(m.nome)}</b><small>${m.entrou?'Já entrou no app':`Convite <code class="cod">${esc(m.codigo)}</code>`}</small></div></div><div class="seg">${[['instrumental','Instrumental'],['cantor','Cantor']].map(([k,n])=>`<button data-a="tag" data-i="${esc(m.id)}" data-t="${k}" aria-pressed="${cantor(m)==(k=='cantor')}">${n}</button>`).join('')}</div><div class="acoes">${m.entrou?`<button data-a="novoConvite" data-i="${esc(m.id)}">Novo convite</button>`:`<button class="s" data-a="copia" data-i="${esc(m.id)}">Copiar convite</button>`}<button data-a="como" data-i="${esc(m.id)}">Ver como</button><button class="x" data-a="tiraMus" data-i="${esc(m.id)}">Remover</button></div></div>`).join('')+`<form class="card" id="fmus"><h2>Novo músico</h2><label>Nome<input id="mnome" autocomplete="off"></label><label>O que ele vê<select id="mtipo"><option value="instrumental">Instrumental: cifra completa</option><option value="cantor">Cantor: só a letra</option></select></label><button class="p">Adicionar músico</button>${D.musicos.length?'':'<p class="dim">Cada músico recebe um convite, entra com a própria conta e vê só as listas em que está.</p>'}</form>`),
-    conta:()=>cab('Conta')+`<div class="ajustes"><section class="card"><h2>Seu acesso</h2><p class="mail">${esc(conta)}</p><p class="dim">Você é o responsável por este app.</p><div class="acoes">${botaoInstalar()}<button data-a="sairConta">Sair da conta</button></div></section><section class="card"><h2>Cópia de segurança</h2><p class="dim">Um arquivo com todas as cifras, listas e músicos, para guardar ou trazer de volta.</p><div class="acoes"><button data-a="exporta">Baixar cópia dos dados</button><button data-a="importa">Importar cópia</button><input type="file" id="arq" accept=".json,application/json" hidden></div></section></div>`};
+    conta:()=>cab('Conta')+`<div class="ajustes"><section class="card"><h2>Seu acesso</h2><p class="mail">${esc(conta)}</p><p class="dim">Você é o responsável por este app.</p><div class="acoes">${botaoInstalar()}<button data-a="sairConta">Sair da conta</button></div></section>${largo()?`<section class="card"><h2>Telão do palco</h2><p class="dim">Para um PC ligado na tela dos músicos. Mostra só a parte que está sendo cantada, em letra grande, e muda sozinho com quem conduz a banda.</p><div class="acoes"><button class="p" data-a="telao">Abrir modo telão</button></div></section>`:''}<section class="card"><h2>Cópia de segurança</h2><p class="dim">Um arquivo com todas as cifras, listas e músicos, para guardar ou trazer de volta.</p><div class="acoes"><button data-a="exporta">Baixar cópia dos dados</button><button data-a="importa">Importar cópia</button><input type="file" id="arq" accept=".json,application/json" hidden></div></section></div>`};
   const k0=S.conta?'conta':S.aba;
   app.innerHTML=`<nav class="menu" aria-label="Painel"><div class="marca">${LOGO}<span>Cifras<br>no palco</span></div>${[['cultos','Listas','listas'],['cifras','Cifras','cifras'],['musicos','Músicos','musicos']].map(([k,n,i])=>`<button data-a="aba" data-i="${k}" aria-current="${k0==k}">${I[i]}<span>${n}</span></button>`).join('')}<button data-a="conta" aria-current="${k0=='conta'}">${I.conta}<span>Conta</span></button></nav>${M}<div class="rol"><div class="col">${T[k0]()}</div></div>`}
 
@@ -249,7 +249,7 @@ function recebe(e){if(!e||typeof e!='object'||e.de==ABA||!culto(e.cu)||!cifra(e.
   if(vivo&&(e.de==vivo.de?e.n<=vivo.n&&!(e.fim&&!vivo.fim):e.ini<vivo.ini&&!vivo.fim))return;
   if(e.fim&&vivo&&e.de!=vivo.de)return;
   if(S.cond&&e.cu==S.cu){if(e.fim||e.ini<S.ini)return;S.cond=false;tGps();$('gmsg').textContent='Outro líder assumiu a condução'}
-  const antes=vivo;vivo=e;if(!antes||e.c!=antes.c||e.g!=antes.g)livre=false;
+  const antes=vivo;vivo=e;if(S.v=='telao')return tlSegue(e);if(!antes||e.c!=antes.c||e.g!=antes.g)livre=false;
   if(!e.fim&&segue&&!livre)aplica(e,false,antes);barra()}
 function aplica(e,volta,antes){
   if(S.v!='ler'){if(S.v!='inicio'||host()||volta||!culto(e.cu).musicos.includes(eu()?.id)||(antes&&antes.c==e.c&&antes.g==e.g))return}else if(S.cu!=e.cu)return;
@@ -259,7 +259,59 @@ function aplica(e,volta,antes){
   if(volta||nova)vaiLinha(+e.l||0);else suave(yLinha(+e.l||0))}
 function solto(){if(aoVivo()&&!S.cond&&segue&&!livre){livre=true;alvo=null;barra()}}
 /* voltou a internet: quem conduz retoma */
-function ligou(on){if(!on)B.caiu();if(on&&S.cond&&S.v=='ler')envia({});if(S.v=='ler')barra();if(S.cond){const g=$('gmsg');if(g)g.textContent=on?'As telas da banda seguem você':'Sem internet: a banda não está seguindo'}}
+function ligou(on){if(!on)B.caiu();if(S.v=='telao')tlPinta();if(on&&S.cond&&S.v=='ler')envia({});if(S.v=='ler')barra();if(S.cond){const g=$('gmsg');if(g)g.textContent=on?'As telas da banda seguem você':'Sem internet: a banda não está seguindo'}}
+
+/* ---- telão: um PC ligado na tela do palco. mostra só a parte atual, no maior tamanho que couber, e segue quem conduz ---- */
+let tl={c:null,cu:null,i:0,visto:''},tlFora=0,tlBarra=0,tlEspera=0;
+const tlAc=()=>ls.get('cifra-telao-ac',false);
+/* parte = divisão entre colchetes; sem colchetes, cada estrofe. "ini" é a linha no texto, a mesma que o líder transmite */
+function partes(txt){const L=txt.replace(/\r/g,'').replace(/\t/g,'    ').split('\n').map(x=>x.trimEnd()),P=[];let p=null,b=0;
+  L.forEach((l,i)=>{const m=/^\s*\[([^\]]+)\]\s*(.*)$/.exec(l);
+    if(m)return P.push(p={nome:m[1].trim(),obs:m[2].replace(/\*/g,'').trim(),ini:i,b:b++,t:[]});
+    if(!l){if(p){if(p.b==null)p=null;else p.t.push('')}return}
+    if(!p)P.push(p={nome:'',obs:'',ini:i,b:null,t:[]});p.t.push(l)});
+  const temLetra=q=>q.t.some(l=>l&&!ehAcordes(l)&&!/^\s*\*[^*]+\*$/.test(l));
+  const R=P.filter(q=>q.b!=null||temLetra(q));
+  /* [Refrão] sozinho, sem texto embaixo, repete o refrão já escrito */
+  R.forEach((q,k)=>{q.txt=q.t.join('\n').trim()?q.t:[];if(!q.txt.length&&q.nome){const o=R.slice(0,k).reverse().find(x=>x.nome.toLowerCase()==q.nome.toLowerCase()&&x.txt.length);if(o)q.txt=o.txt}q.letra=temLetra({t:q.txt})});return R}
+function parteDaLinha(P,e){const g=P.findIndex(p=>p.b!=null&&p.b==e.b);if(g>=0&&e.g&&Math.abs(e.l-P[g].ini)<1.5)return g;
+  let k=0;P.forEach((p,i)=>{if(p.ini<=e.l+2)k=i});return k}
+const tlLista=()=>culto(tl.cu)||D.cultos.filter(c=>c.data>=hojeISO()&&(adm||c.musicos.includes(euId))).sort(ordem)[0];
+const tlNoAr=()=>vivo&&!vivo.fim&&culto(vivo.cu)&&cifra(vivo.c);
+function tTelao(){if(!adm&&!eu()){S.v='inicio';return tela()}
+  app.innerHTML=`<div id="tl"></div><div class="tlbarra" id="tlb"><button data-a="tlAnt" aria-label="Parte anterior">${I.volta}</button><button data-a="tlProx" aria-label="Próxima parte">${ic('M9 5l7 7-7 7')}</button><button data-a="tlAcordes" id="tlac"></button>${document.documentElement.requestFullscreen?'<button data-a="tlCheia">Tela cheia</button>':''}<button data-a="tlSai">Sair do telão</button></div>`;
+  tl.visto='';if(tlNoAr())tlSegue(vivo);else tlPinta();tlMostra()}
+function tlSegue(e){clearTimeout(tlFora);tlFora=0;
+  if(e.fim){tlFora=setTimeout(()=>{if(S.v=='telao'&&!tlNoAr()){tl.c=null;tlPinta()}},12e4);return tlPinta()}
+  Object.assign(tl,{c:e.c,cu:e.cu,i:parteDaLinha(partes(cifra(e.c).texto),e)});tlPinta()}
+function tlPinta(){const z=$('tl');if(!z)return;const cu=tlLista(),c=tl.c&&cifra(tl.c),no=!!tlNoAr();$('tlac').textContent=tlAc()?'Só letra':'Com acordes';
+  const st=`<span class="tlst${no&&B.ligado?' ar':''}"><i></i>${!B.ligado?'Sem internet':no?'Ao vivo':c?'Fora do ar':''}</span>`;
+  if(!c){z.className='espera';tl.visto='';z.innerHTML=`<div>${LOGO}<h1>${esc(cu?.nome||'Cifras no palco')}</h1><p>${cu?esc(quando(cu)):'Nenhuma lista marcada para este telão.'}</p>${cu?`<p class="dim">${B.ligado?'Esperando o líder começar a conduzir':'Sem internet: esperando a conexão'}</p>`:''}</div>`;return}
+  S.cu=tl.cu;S.id=tl.c;const t=tomDe(c),n=item()?.n||0,P=partes(transpor(c.texto,n,t));tl.i=Math.max(0,Math.min(tl.i,P.length-1));const p=P[tl.i],q=P[tl.i+1];
+  const it=(cu?.itens||[]).filter(i=>cifra(i.c)),k=it.findIndex(i=>i.c==c.id),prox=q?(q.nome||'')+(q.nome&&q.obs?' '+q.obs:''):it[k+1]?cifra(it[k+1].c).titulo:'';
+  const corpo=p&&(p.letra||tlAc()&&p.txt.length)?desenha(p.txt.join('\n').replace(/^\n+/,''),999,!tlAc()):'';
+  const topo=`<header><h2>${p?.nome&&corpo?`<b>${esc(p.nome)}</b>${p.obs?`<i>${esc(p.obs)}</i>`:''}`:''}</h2><span class="tlm">${esc(c.titulo)}${tlAc()?` <b class="tom">${esc(somaTom(t,n)||'')}</b>`:''}</span>${st}</header>`;
+  const pe=`<footer>${prox?`<span>${q?'A seguir':'Próxima música'}</span><b>${esc(prox)}</b>`:''}</footer>`;
+  const meio=corpo||`<div class="tlnome"><b>${esc(p?.nome||c.titulo)}</b>${p?.obs?`<i>${esc(p.obs)}</i>`:''}</div>`;
+  const ch=[c.id,tl.i,tlAc(),meio].join('|'),muda=ch!=tl.visto;z.className=tlAc()?'ac':'so';
+  if(!muda){z.querySelector('header').outerHTML=topo;z.querySelector('footer').outerHTML=pe;return}
+  tl.visto=ch;z.innerHTML=topo+`<main><div class="tlx cif" id="tlx">${meio}</div></main>`+pe;tlCabe()}
+/* maior letra que mostra a parte inteira, em uma ou duas colunas; nunca corta */
+function tlCabe(){const x=$('tlx');if(!x)return;const m=x.parentNode,W=m.clientWidth,H=m.clientHeight,nome=!!x.querySelector('.tlnome'),max=Math.min(innerHeight*(nome?.3:.135),innerWidth*(nome?.16:.1));
+  const cabe=(f,k)=>{x.style.fontSize=f+'px';x.style.columnCount=k;return x.scrollHeight<=H+1&&x.scrollWidth<=W+1&&![...x.querySelectorAll('pre,.m,b')].some(e=>e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!='inline')};
+  const melhor=k=>{let a=8,b=max;if(cabe(b,k))return b;for(let i=0;i<9;i++){const c=(a+b)/2;cabe(c,k)?a=c:b=c}return a};
+  const u=melhor(1),d=nome?0:melhor(2),k=d>u*1.25?2:1;x.style.columnCount=k;x.style.fontSize=(k==2?d:u)+'px';x.classList.toggle('duascol',k==2)}
+function tlMostra(){document.body.classList.add('mexeu');clearTimeout(tlBarra);tlBarra=setTimeout(()=>{if($('tlb')?.contains(document.activeElement))document.activeElement.blur();document.body.classList.remove('mexeu')},3500)}
+/* setas do teclado ou passador de slides: serve de reserva se ninguém estiver conduzindo */
+function tlAnda(n){const l=tlLista(),it=(l?.itens||[]).filter(i=>cifra(i.c));if(!it.length)return;
+  if(!tl.c){if(n>0)Object.assign(tl,{c:it[0].c,cu:l.id,i:0})}
+  else{const k=it.findIndex(i=>i.c==tl.c),q=partes(cifra(tl.c).texto).length;
+    if(tl.i+n>=0&&tl.i+n<q)tl.i+=n;else if(it[k+n]){tl.c=it[k+n].c;tl.i=n>0?0:partes(cifra(tl.c).texto).length-1}}
+  tlPinta()}
+const tlCheia=()=>{const d=document;d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen?.().catch(()=>{})};
+for(const t of['mousemove','touchstart','click'])addEventListener(t,()=>{if(S.v=='telao')tlMostra()},{passive:true});
+addEventListener('keydown',e=>{if(S.v!='telao'||(/^( |Enter)$/.test(e.key)&&e.target.closest?.('button')))return;const s={PageDown:1,ArrowRight:1,ArrowDown:1,' ':1,Enter:1,PageUp:-1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(s){e.preventDefault();tlAnda(s)}});
+addEventListener('resize',()=>{if(S.v=='telao'){clearTimeout(tlEspera);tlEspera=setTimeout(tlCabe,80)}});
 
 function abre(id,cu){para();gAtual={b:-1,g:0};alvo=null;Object.assign(S,{v:'ler',id,cu,top:0,limpo:false});tela();acesa();envia({})}
 
@@ -298,9 +350,11 @@ const A={
   marcaLid(i){const l=S.d.lideres||[];S.d.lideres=l.includes(i)?l.filter(x=>x!=i):[...l,i];tCulto()},
   tag(i,b){const t=b.dataset.t;if(cantor(musico(i))!=(t=='cantor'))publica({musicos:D.musicos.map(m=>m.id==i?{...m,tipo:t}:m)})},
   novoConvite(i,b){confirma(b,()=>publica({musicos:D.musicos.map(m=>m.id==i?{...m,codigo:B.codigoNovo(),entrou:false}:m)}))},
+  telao(){S.v='telao';S.como=null;S.conta=false;tl.c=null;ls.set('cifra-telao',true);if(!document.fullscreenElement)tlCheia();acesa();tela()},tlSai(){ls.set('cifra-telao',false);if(document.fullscreenElement)document.exitFullscreen();clearTimeout(tlFora);S.v='inicio';tela()},
+  tlAnt(){tlAnda(-1)},tlProx(){tlAnda(1)},tlCheia,tlAcordes(){ls.set('cifra-telao-ac',!tlAc());tlPinta()},
   irNovo(){$('mnome').focus()},conta(){S.conta=true;tela()},modo(){modo=modo=='criar'?'entrar':'criar';tela()},
   google(){tenta(B.google())},async lembra(){const e=$('email').value.trim();if(!e)return msg('Escreva seu e-mail primeiro.');if(await tenta(B.lembra(e))!==false)msg('Se houver uma conta com esse e-mail, enviamos o link para criar outra senha.')},
-  sairConta(){if(S.cond)solta();S.como=null;S.conta=false;S.v='inicio';S.d=null;guarda();B.saiConta()},
+  sairConta(){if(S.cond)solta();S.como=null;S.conta=false;S.v='inicio';S.d=null;ls.set('cifra-telao',false);guarda();B.saiConta()},
   assume(){tenta(B.assumeApp())},
   async instala(){const p=instalar;instalar=null;await p?.prompt();tela()},
   exporta(){const {cifras,cultos}=D,musicos=D.musicos.map(({id,nome,tipo})=>({id,nome,tipo})),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({cifras,musicos,cultos},null,1)],{type:'application/json'}));a.download='cifras-dados-'+hojeISO()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},
@@ -331,7 +385,7 @@ let larg=innerWidth;addEventListener('resize',()=>{if(innerWidth==larg)return;la
 function leCodigo(){const m=/^#m-([A-Z0-9]+)$/i.exec(location.hash);if(m){codigo=m[1].toUpperCase();ls.set('cifra-convite',codigo);history.replaceState(null,'',location.pathname)}}
 addEventListener('hashchange',()=>{leCodigo();if(papel=='semconvite'&&codigo)usaConvite(codigo);else if(!adm&&S.v=='inicio')tela()});
 async function usaConvite(c){if(await tenta(B.usaConvite(c))!==false){codigo='';ls.set('cifra-convite','')}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.v=='ler')acesa()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(S.v=='ler'||S.v=='telao'))acesa()});
 
 /* guarda o que está sendo digitado se o app for fechado no meio */
 const rascunho=()=>{if(adm&&S.d&&!salvando)guarda({v:S.v,d:S.d})};
@@ -345,7 +399,9 @@ function recebeDados(x){if(salvando){pend=x;return}
   if(S.como&&!musico(S.como))S.como=null;
   if(papel=='semconvite'&&codigo&&!tentou){tentou=true;tela();return usaConvite(codigo)}if(papel!='semconvite')tentou=false;
   if(adm&&antes!='dono'){try{const r=JSON.parse(localStorage.getItem('cifra-rascunho2'));if(r){const{novos,...z}=r.d,y=(r.v=='cifra'?cifra:culto)(z.id);if(JSON.stringify(z)!=JSON.stringify(y)){S.v=r.v;S.d=r.d}else guarda()}}catch{}}
-  else if(adm&&S.d)return;
+  else if(adm&&S.d&&S.v!='telao')return;
+  if(ls.get('cifra-telao',false)&&antes=='abrindo'&&(adm||papel=='musico')){S.v='telao';S.d=null;acesa()}
+  if(S.v=='telao')return tela();
   if(S.v=='ler'&&$('rol')&&cifra(S.id)&&(!S.cu||culto(S.cu))){const l=linhaTopo(),lp=S.limpo,b=blocoAtual,toca_=tocando;tela();S.limpo=lp;classe();ajusta();vaiLinha(l);blocoAtual=b;marcaBloco();if(toca_)toca()}
   else{const n=$('mnome')?.value,t=$('mtipo')?.value,y=app.querySelector('.rol')?.scrollTop;tela();if(n&&$('mnome')){$('mnome').value=n;$('mtipo').value=t}if(antes==papel&&y&&app.querySelector('.rol'))app.querySelector('.rol').scrollTop=y}
   if(vivo&&segue&&!livre&&antes!=papel&&!vivo.fim)aplica(vivo,true)}
