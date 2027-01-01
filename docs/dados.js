@@ -31,22 +31,26 @@ function ouve(p,f){if(desl.has(p))return;espera.add(p);let fim=false;desl.set(p,
 
 function monta(){clearTimeout(timer);timer=setTimeout(()=>{if(!user||espera.size)return;
   const dono=val.get('dono'),mem=val.get('membros/'+user.uid);
-  if(dono==user.uid)return sai('dono',{
+  if(dono==user.uid){marcaLideres();return sai('dono',{
     cifras:Object.entries(val.get('cifras')||{}).map(([i,c])=>deCifra(i,c)),
     cultos:Object.entries(val.get('cultos')||{}).map(([i,c])=>deCulto(i,c)),
     musicos:(()=>{const k={};for(const[c,x]of Object.entries(val.get('convites')||{}))k[x.musico]={codigo:c,entrou:!!x.usado,uid:x.usado||null};
-      return Object.entries(val.get('musicos')||{}).map(([id,m])=>({id,nome:S(m.nome),tipo:S(m.tipo),codigo:'',entrou:false,uid:null,...k[id]}))})()});
+      return Object.entries(val.get('musicos')||{}).map(([id,m])=>({id,nome:S(m.nome),tipo:S(m.tipo),codigo:'',entrou:false,uid:null,...k[id]}))})()})}
   const m=mem&&val.get('musicos/'+mem.musico);
   if(!m)return sai(dono?'semconvite':'semdono',null);
   const cultos=Object.keys(val.get('escala/'+mem.musico)||{}).map(i=>[i,val.get('cultos/'+i)]).filter(x=>x[1]).map(([i,c])=>deCulto(i,c)),ids=new Set(cultos.flatMap(c=>c.itens.map(i=>i.c)));
   sai('musico',{musicos:[{id:mem.musico,nome:S(m.nome),tipo:S(m.tipo)}],cultos,cifras:[...ids].filter(i=>val.get('cifras/'+i)).map(i=>deCifra(i,val.get('cifras/'+i)))},mem.musico)},30)}
 function sai(p,D,eu){papel=p;if(user)ls.set('cache-'+user.uid,D?{papel:p,D,eu}:null);avisa({papel:p,D,eu,conta:user?.email||''})}
 
+/* quem é líder em alguma lista pode procurar no repertório. fica fora do salvar para não travar se as regras forem antigas */
+function marcaLideres(){if(!desl.has('lideres'))return;const q=new Set(Object.values(val.get('cultos')||{}).flatMap(c=>Object.keys(c.lideres||{}))),v=val.get('lideres')||{},u={};
+  for(const m of q)if(!v[m])u[m]=true;for(const m in v)if(!q.has(m))u[m]=null;if(Object.keys(u).length)F.update(no('lideres'),u).catch(()=>{})}
+
 /* quais partes do banco acompanhar */
 let mid=null;
 function assina(){const u=user.uid,dono=val.get('dono'),mem=val.get('membros/'+u);
   if(espera.has('dono')||espera.has('membros/'+u))return;
-  if(dono==u){for(const p of['cifras','cultos','musicos','convites'])ouve(p);ouve('vivo',v=>{for(const e of Object.values(v||{}))aoVivo(e)});return}
+  if(dono==u){for(const p of['cifras','cultos','musicos','convites','lideres'])ouve(p);ouve('vivo',v=>{for(const e of Object.values(v||{}))aoVivo(e)});return}
   if(mid&&mid!=mem?.musico)for(const p of[...desl.keys()])if(p!='dono'&&p!='membros/'+u)para(p);
   mid=mem?.musico||null;if(!mid)return;
   ouve('musicos/'+mid);ouve('escala/'+mid,escala)}
@@ -91,7 +95,15 @@ export async function grava(a,n){const u={},dif=(k,f)=>{const v=new Map(a[k].map
   for(const e of en)if(!ea.has(e))u['escala/'+e]=true;for(const e of ea)if(!en.has(e))u['escala/'+e]=null;
   for(const c of a.cultos)if(!n.cultos.some(x=>x.id==c.id))u['vivo/'+c.id]=null;
   if(!Object.keys(u).length)return;if(!ligado)throw{code:'offline'};
-  await Promise.race([F.update(F.ref(db),u),new Promise((_,r)=>setTimeout(()=>r({code:'demora'}),12000))])}
+  await prazo(F.update(F.ref(db),u))}
+const prazo=p=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r({code:'demora'}),12000))]);
+
+/* ---- no palco: procurar no repertório e pôr uma música no fim da lista ---- */
+export async function repertorio(){if(!ligado)throw{code:'offline'};return Object.entries((await prazo(F.get(no('cifras')))).val()||{}).map(([i,c])=>deCifra(i,c))}
+export async function acrescenta(cu,it){if(!ligado)throw{code:'offline'};const p='cultos/'+cu+'/itens';
+  for(let k=0;;k++){const v=(await prazo(F.get(no(p)))).val()||{};if(Object.values(v).some(i=>i?.c==it.c))return;
+    /* o líder só escreve em posição vazia: se outro acrescentou antes, tenta a seguinte */
+    try{return await prazo(F.set(no(p+'/'+(Math.max(-1,...Object.keys(v).map(Number))+1)),{c:it.c,n:+it.n||0}))}catch(e){if(k>1||e?.code!='PERMISSION_DENIED')throw e}}}
 
 /* ---- condução ao vivo ---- */
 let queda=null;

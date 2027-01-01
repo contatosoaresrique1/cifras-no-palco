@@ -308,3 +308,18 @@ footer{padding-bottom:calc(6px + var(--sb))}#tons{padding-bottom:calc(12px + var
 #tl footer.ja{position:relative;color:var(--vivo)}#tl footer.ja>*{position:relative}#tl footer.ja .enche{position:absolute;inset:-.25em -.6em;border-radius:.6em}#tl footer.ja b:not(.tom){color:#fff}
 @media(min-width:1000px) and (min-height:521px){#avi{min-height:80px;margin-bottom:18px;gap:16px;border-radius:40px;padding:8px 32px}#avi b,#avi.mus b{font-size:32px}#avi .d{font-size:22px}#avi .s{font-size:18px}}
 @media(prefers-reduced-motion:no-preference){#avi:not([hidden]){animation:sobe .22s var(--sai)}}
+
+/* ---- folha por cima da tela: pôr música na lista, colar cifra ---- */
+#folha{position:fixed;inset:auto 0 0;width:100%;max-width:none;height:calc(100dvh - max(28px,env(safe-area-inset-top,0px) + 16px));max-height:none;margin:0;border:0;border-radius:28px 28px 0 0;padding:14px calc(16px + var(--sr)) calc(16px + env(safe-area-inset-bottom,0px)) calc(16px + var(--sl));background:var(--s1);color:var(--ink);overflow-y:auto;overscroll-behavior:contain;flex-direction:column;gap:14px}
+#folha[open]{display:flex}#folha::backdrop{background:#000a}#folha>*{flex:none;margin:0}#folha.f-tom{height:auto}
+#folha header{display:flex;align-items:center;gap:6px;padding:0;background:none}#folha h2{flex:1;min-width:0;font-size:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#folha header button{flex:none;min-width:48px;min-height:48px;padding:0 12px;background:none}
+#fmsg:empty,#favisos:empty{display:none}#fmsg{color:var(--vivo);font-size:17px}
+#fl{display:grid;gap:4px}#fl>button:not(.colar){display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:8px 10px;background:none;text-align:left;justify-content:flex-start;border-radius:18px}#fl .capa{width:48px;height:48px;flex:none;border-radius:13px;background:#000}#fl span:not(.tom){flex:1;min-width:0}#fl b,#fl small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#fl b{font-size:20px}#fl .colar{margin-top:10px}#fl .tom{font-size:19px}
+#folha .teclas button{font:700 20px var(--mono);height:58px;padding:0;background:var(--s2);min-width:0;border-radius:18px}#folha .teclas [aria-pressed=true]{background:var(--ac);color:var(--no-ac)}
+#folha textarea{flex:1 1 200px;min-height:200px;height:auto;resize:none}#fbruto{font-size:16px}#folha .prev{flex:1 1 220px;min-height:220px;height:auto;overflow:auto;background:#000}
+.fcampos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.fcampos label:first-child{grid-column:1/-1}#folha .acoes button{flex:1 1 auto}
+.palco header .abas button.nova{box-shadow:inset 0 0 0 3px var(--ac);color:var(--ink)}#bmais svg{width:26px}
+@media(min-width:700px) and (min-height:521px){#folha{inset:0;margin:auto;width:640px;height:min(860px,92dvh);border-radius:32px;padding:20px 24px 24px}#folha.f-tom{height:fit-content}}
+@media(max-height:520px) and (min-width:560px){#folha{height:calc(100dvh - 10px);gap:10px}#folha .teclas button{height:48px}#folha textarea,#folha .prev{min-height:140px}}
+@media(prefers-reduced-motion:no-preference){#folha[open]{animation:sobe .22s var(--sai)}}
+.palco .abas #bmais{padding:0 15px}.cab h1{margin-right:auto}@media(max-width:374px){#folha .teclas{gap:5px}}

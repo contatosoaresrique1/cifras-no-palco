@@ -1,6 +1,6 @@
 // Guarda o app no aparelho para abrir sem internet. Ao mudar qualquer arquivo do app, troque a versão.
 // A versão nova só assume quando o app é aberto de novo, nunca no meio do culto.
-const VERSAO='cifras-9';
+const VERSAO='cifras-10';
 const ARQUIVOS=['./','index.html','estilo.css','app.js','dados.js','firebase-config.js','vendor/firebase.js','manifest.webmanifest','icones/icone.svg','icones/192.png','fontes/gabarito.woff2','fontes/jetbrains.woff2','fontes/jetbrains-i.woff2'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(VERSAO).then(c=>c.addAll(ARQUIVOS.map(a=>new Request(a,{cache:'reload'}))))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(l=>Promise.all(l.filter(k=>k.startsWith('cifras-')&&k!=VERSAO).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
